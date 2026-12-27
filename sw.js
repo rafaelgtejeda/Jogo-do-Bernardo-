@@ -1,5 +1,5 @@
 /* Jogo do Bernardo - service worker (cache offline) */
-var CACHE = 'bernardo-v2';
+var CACHE = 'bernardo-v3';
 var FILES = [
   './',
   'index.html',
