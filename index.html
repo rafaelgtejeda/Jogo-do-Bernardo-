@@ -98,6 +98,9 @@ if ('serviceWorker' in navigator) {
   .ring-ico{width:20px;height:20px;border-radius:50%;border:5px solid #facc15;box-shadow:inset 0 0 0 2px #b45309,0 0 10px #facc1588;flex:none}
   #hudRings.pulse{animation:pulse .28s ease}
   #hudRings.zero .hud-value{color:#f87171}
+  #hudLives.hurt{animation:lifeHurt .55s ease}
+  #hudLives.hurt .hud-value{color:#fca5a5}
+  @keyframes lifeHurt{0%{transform:scale(1)}25%{transform:scale(1.22);background:linear-gradient(180deg,#b91c1ce6,#450a0ae6);border-color:#f87171}100%{transform:scale(1)}}
   @keyframes pulse{40%{transform:scale(1.14)}}
   #hudRight{margin-left:auto;display:flex;gap:8px;pointer-events:auto}
   .icon-btn{
@@ -726,7 +729,7 @@ if ('serviceWorker' in navigator) {
   <div id="hud" hidden>
     <div class="hud-box" id="hudRings"><div class="ring-ico"></div><div><div class="hud-label">ARGOLAS</div><div class="hud-value" id="ringCount">0</div></div></div>
     <div class="hud-box"><div class="hud-label" id="timeLabel">TEMPO</div><div class="hud-value" id="timeCount">0:00</div></div>
-    <div class="hud-box"><div class="hud-label">VIDAS</div><div class="hud-value" id="lifeCount">× 3</div></div>
+    <div class="hud-box" id="hudLives"><div class="hud-label">VIDAS</div><div class="hud-value" id="lifeCount">× 3</div></div>
     <div class="hud-box hud-score"><div class="hud-label">PONTOS</div><div class="hud-value" id="scoreCount">0</div></div>
     <div id="hudRight">
       <button class="icon-btn" id="fsBtn" aria-label="Tela cheia">⛶</button>
@@ -1526,6 +1529,7 @@ var stageIdx = 0, unlocked = 0, bestRings = {}, bestTimes = {};
 var emeralds = [false,false,false,false,false,false,false];  /* 7 esmeraldas dos anéis especiais */
 var EMERALD_COLORS = ['#22c55e','#ef4444','#38bdf8','#facc15','#c084fc','#f8fafc','#fb923c'];
 var rings = 0, totalRingsRun = 0, lives = 3, score = 0, stageTime = 0, ringsForLife = 0;
+var deathCounted = false;   /* a vida cai na hora da morte, uma vez só por morte */
 var stageRingsCollected = 0;   /* argolas coletadas NA fase (conclusão/recorde/compartilhar) */
 var level = null, camX = 0, shake = 0, globalT = 0;
 /* desempenho: qualidade adaptativa (2 alta, 1 média, 0 leve) medida
@@ -1539,7 +1543,6 @@ var particles = [], popups = [], scattered = [], animals = [], projectiles = [];
 /* poderes dos monitores + Super Bernardo */
 var shield = false, speedT = 0, invincT = 0, superMode = false;
 var pendingClear = null;
-var easyMode = false;                 /* vidas infinitas, sem morte por buraco */
 var timeTrial = false, ttLeft = 0, ttBest = {};   /* modo contra o relógio */
 var outfit = 'classica', outfitSeen = {};          /* roupinha escolhida */
 var photos = {};                                   /* fotos da família achadas, por fase */
@@ -1552,7 +1555,7 @@ function saveProgress(stageOverride){
   try {
     localStorage.setItem(SAVE_KEY, JSON.stringify({
       unlocked: unlocked, bestRings: bestRings, bestTimes: bestTimes,
-      emeralds: emeralds, totalRingsRun: totalRingsRun, easyMode: easyMode,
+      emeralds: emeralds, totalRingsRun: totalRingsRun,
       achievements: achievements, sistersUnlocked: sistersUnlocked,
       sistersOn: sistersOn, soundOn: soundOn,
       timeTrial: timeTrial, ttBest: ttBest, outfit: outfit,
@@ -1571,7 +1574,6 @@ function loadProgress(){
     if (s.bestTimes) bestTimes = s.bestTimes;
     if (Array.isArray(s.emeralds)) for (var i=0;i<7;i++) emeralds[i] = !!s.emeralds[i];
     if (typeof s.totalRingsRun === 'number') totalRingsRun = s.totalRingsRun;
-    easyMode = false; /* modo fácil saiu da interface */
     if (s.achievements) achievements = s.achievements;
     sistersUnlocked = !!s.sistersUnlocked;
     sistersOn = true;   /* sem botão no menu: desbloqueadas, acompanham sempre */
@@ -2008,6 +2010,7 @@ function startStage(si, keepRun){
   ensureStageAssets(si);
   pendingClear = null;
   if (!keepRun){ lives = 3; score = 0; }
+  deathCounted = false;
   rings = 0; ringsForLife = 0; stageTime = 0; stageRingsCollected = 0;
   shield = false; speedT = 0; invincT = 0;
   /* com as 7 esmeraldas, a última fase é do Super Bernardo dourado */
@@ -2019,7 +2022,7 @@ function startStage(si, keepRun){
   checkpointHit = false; respawnX = 240; safeX = 240;
   stageDamage = false;
   $('zoneTag').textContent = STAGES[si].label + (superMode ? ' · ★ SUPER' : '') +
-    (easyMode ? ' · MODO FÁCIL' : '') + (timeTrial ? ' · ⏱ RELÓGIO' : '');
+    (timeTrial ? ' · ⏱ RELÓGIO' : '');
   $('timeLabel').textContent = timeTrial ? 'RESTA' : 'TEMPO';
   $('timeCount').textContent = fmtTime(timeTrial ? ttLeft : 0);
   $('timeCount').style.color = '';
@@ -2045,17 +2048,23 @@ function respawn(){
   camX = clamp(respawnX - 300, 0, Math.max(0, level.length - VIEW_W));
   scattered = []; projectiles = [];
 }
+/* morreu = perdeu uma vida NA HORA: o contador do HUD cai junto com
+   a animação de morte (antes só caía no respawn, fácil de não ver),
+   com a caixa VIDAS piscando em vermelho e o aviso -1 VIDA.
+   A trava deathCounted garante uma vida por morte, nunca duas. */
+function registerDeath(){
+  if (deathCounted) return;
+  deathCounted = true;
+  lives = Math.max(0, lives - 1);
+  updateHUD();
+  var el = $('hudLives');
+  if (el){ el.classList.remove('hurt'); void el.offsetWidth; el.classList.add('hurt'); }
+  popup(P.x, Math.min(P.y, GROUND_Y) - 190, '-1 VIDA', '#f87171');
+  buzz([70, 40, 70]);
+}
 function loseLife(){
-  if (easyMode){
-    /* modo fácil: vidas infinitas — volta do checkpoint sem perder nada */
-    rings = Math.max(rings, 3); updateHUD();
-    respawn();
-    popup(respawnX, GROUND_Y - 190, 'MODO FÁCIL: DE VOLTA!', '#4ade80');
-    setState('playing');
-    return;
-  }
-  lives--; updateHUD();
-  if (lives < 0){
+  registerDeath();
+  if (lives <= 0){
     $('endSprite').src = outfitPoseSrc(outfit, 'parado');
     $('endTitle').textContent = 'FIM DE JOGO';
     $('endText').textContent = 'Não desiste, Bernardo! Tenta de novo!';
@@ -2065,6 +2074,7 @@ function loseLife(){
   } else {
     rings = 0; updateHUD();
     respawn();
+    deathCounted = false;
     setState('playing');
   }
 }
@@ -2276,7 +2286,7 @@ function setTimeHud(txt, color){
 }
 function updateHUD(){
   $('ringCount').textContent = rings;
-  $('lifeCount').textContent = easyMode ? '∞' : '× ' + Math.max(0,lives);
+  $('lifeCount').textContent = '× ' + Math.max(0,lives);
   $('scoreCount').textContent = score;
   $('hudRings').classList.toggle('zero', rings === 0 && state==='playing');
   updatePowerTag();
@@ -2286,7 +2296,6 @@ function updatePowerTag(){
   var el = $('powerTag'); if (!el) return;
   var parts = [];
   if (superMode) parts.push('★ SUPER BERNARDO');
-  if (easyMode) parts.push('♥ MODO FÁCIL');
   if (shield) parts.push('ESCUDO');
   if (speedT > 0) parts.push('TÊNIS ' + Math.ceil(speedT) + 's');
   if (invincT > 0) parts.push('★ INVENCÍVEL ' + Math.ceil(invincT) + 's');
@@ -2320,6 +2329,7 @@ function confetti(x,y){
 
 /* ---------- dano / argolas espalhadas ---------- */
 function hurt(fromX){
+  if (P.dead > 0) return;   /* já morreu: nada reinicia a animação nem conta outra vida */
   if (P.invuln > 0 || P.loop) return;
   if (invincT > 0 || superMode) return;   /* estrela/Super: nada machuca */
   if (shield){
@@ -2344,15 +2354,11 @@ function hurt(fromX){
     P.invuln = 2; P.rolling = false;
     P.vx = (P.x < fromX ? -1 : 1) * 300; P.vy = -430; P.onGround = false;
     updateHUD();
-  } else if (easyMode){
-    /* modo fácil: sem argolas o golpe só empurra, nunca mata */
-    P.invuln = 2; P.rolling = false; shake = 0.3; SFX.hurt(); buzz(45);
-    P.vx = (P.x < fromX ? -1 : 1) * 300; P.vy = -430; P.onGround = false;
-    rings = 3;
-    popup(P.x, P.y - 170, 'MODO FÁCIL!', '#4ade80');
-    updateHUD();
   } else {
-    P.dead = 0.001; P.vy = -640; P.vx = 0; SFX.death(); shake = 0.4;
+    /* sem argolas e sem escudo: morreu — a vida diminui já, no HUD */
+    P.dead = 0.001; P.vy = -640; P.vx = 0; P.rolling = false;
+    SFX.death(); shake = 0.4;
+    registerDeath();
   }
 }
 
@@ -2668,17 +2674,7 @@ function updatePlayer(dt){
   }
   /* caiu no buraco */
   if (P.y > GROUND_Y + 270){
-    if (easyMode){
-      /* modo fácil: sem morte por buraco — volta ao último chão seguro */
-      P = newPlayer(safeX, GROUND_Y);
-      P.invuln = 1.5; P.face = 1;
-      camX = clamp(safeX - VIEW_W*0.36, 0, Math.max(0, L.length - VIEW_W));
-      scattered = [];
-      popup(safeX, GROUND_Y - 190, 'VOLTOU! ♥', '#4ade80');
-      burst(safeX, GROUND_Y - 60, ['#4ade80','#ffffff','#facc15'], 20, 300);
-      SFX.checkpoint();
-      return;
-    }
+    /* caiu no buraco: perde uma vida e volta do último checkpoint */
     P.dead = 1.16; SFX.death(); loseLife(); return;
   }
 
@@ -2688,7 +2684,6 @@ function updatePlayer(dt){
     if (P.onGround && P.vx > 300 && Math.abs(P.x - (loop.cx - loop.r)) < 30){
       var entrySpeed = P.vx * 1.12;
       unlockAch('looping');
-      if (easyMode) entrySpeed = Math.max(entrySpeed, 780);
       if (superMode) entrySpeed = Math.max(entrySpeed, 860);
       P.loop = { cx:loop.cx, cy:loop.cy, r:loop.r, ang:Math.PI/2,
                  v0:entrySpeed, speed:entrySpeed };
