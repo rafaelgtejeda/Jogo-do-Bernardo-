@@ -310,10 +310,13 @@ if ('serviceWorker' in navigator) {
   .clear-panel>*:nth-child(7){animation-delay:.50s}.clear-panel>*:nth-child(8){animation-delay:.58s}
   @keyframes clearRise{from{opacity:0;transform:translateY(18px) scale(.97)}}
   .clear-hero{position:relative;height:min(168px,24cqh);display:flex;align-items:flex-end;justify-content:center}
-  .clear-hero .win-sprite{height:100%;filter:drop-shadow(0 12px 16px #000a);animation:clearBob 1.15s ease-in-out infinite alternate}
-  .clear-sister{position:absolute;bottom:34%;height:min(104px,15cqh);filter:drop-shadow(0 8px 12px #0009);animation:clearFly 1.5s ease-in-out infinite alternate}
+  /* especificidade maior que ".panel .win-sprite" das telas estreitas:
+     o Bernardo cabe inteiro na altura do herói, sem estourar o topo
+     do painel e perder a cabeça no corte do overflow */
+  .clear-panel .clear-hero .win-sprite{height:100%;filter:drop-shadow(0 12px 16px #000a);animation:clearBob 1.15s ease-in-out infinite alternate}
+  .clear-sister{position:absolute;bottom:12%;height:min(88px,13.5cqh);filter:drop-shadow(0 8px 12px #0009);animation:clearFly 1.5s ease-in-out infinite alternate}
   .clear-sister.manu{left:2%}
-  .clear-sister.elena{right:2%;bottom:48%;animation-delay:.45s}
+  .clear-sister.elena{right:2%;bottom:22%;height:min(80px,12.5cqh);animation-delay:.45s}
   @keyframes clearBob{from{transform:translateY(0)}to{transform:translateY(-9px)}}
   @keyframes clearFly{from{transform:translateY(7px)}to{transform:translateY(-11px)}}
   .clear-stars{display:flex;gap:10px;justify-content:center;font-size:clamp(30px,8cqw,42px);line-height:1;margin:2px 0 0}
@@ -322,7 +325,10 @@ if ('serviceWorker' in navigator) {
   .clear-stars span:nth-child(1){animation-delay:.35s}.clear-stars span:nth-child(2){animation-delay:.55s;font-size:1.22em}
   .clear-stars span:nth-child(3){animation-delay:.75s}
   @keyframes starPop{from{opacity:0;transform:scale(.2) rotate(-40deg)}}
-  .clear-panel h2{margin:4px 0 0;font-size:clamp(26px,7.4cqw,40px);
+  /* text-shadow:none é obrigatório aqui: com a letra transparente do
+     degradê, a sombra herdada de ".panel h2" aparecia através das
+     letras como uma cópia escura sobreposta e ilegível */
+  .clear-panel h2{margin:4px 0 0;font-size:clamp(26px,7.4cqw,40px);line-height:1.12;text-shadow:none;
     background:linear-gradient(180deg,#fef9c3 10%,#facc15 55%,#f59e0b);
     -webkit-background-clip:text;background-clip:text;color:transparent;
     filter:drop-shadow(2px 3px 0 #04103a)}
@@ -347,7 +353,7 @@ if ('serviceWorker' in navigator) {
   /* em retrato o painel inteiro (com PRÓXIMA FASE/MAPA/MENU) cabe na
      tela sem rolar: botão de saída nunca fica fora do alcance do dedo */
   @media (orientation:portrait) and (max-width:820px){
-    .clear-panel{padding:14px 16px 12px;border-radius:24px;max-height:calc(100dvh - 24px)}
+    .clear-panel{padding:18px 16px 12px;border-radius:24px;max-height:calc(100dvh - 24px)}
     .clear-hero{height:min(104px,16cqh)}
     .clear-stars{font-size:26px}
     .clear-panel h2{font-size:27px}
@@ -5605,18 +5611,23 @@ function drawPlayer(){
       ctx.beginPath(); ctx.moveTo(lx, ly); ctx.lineTo(lx - lineDir * len, ly); ctx.stroke();
     }
   }
-  /* bolha do escudo ao redor do Bernardo */
+  /* escudo sem bolha: só um brilho suave nos pés e três faíscas
+     discretas ao redor — nada cobrindo o Bernardo (o selo ESCUDO
+     no topo continua indicando o efeito) */
   if (shield && P.dead === 0){
     ctx.save();
-    var br = 66 + Math.sin(globalT*4.5)*4;
-    ctx.globalAlpha = 0.30;
-    ctx.beginPath(); ctx.arc(x, y-58, br, 0, Math.PI*2);
-    ctx.fillStyle = '#38bdf8'; ctx.fill();
-    ctx.globalAlpha = 0.85;
-    ctx.lineWidth = 3.5; ctx.strokeStyle = '#bae6fd'; ctx.stroke();
-    ctx.globalAlpha = 0.9;
-    ctx.beginPath(); ctx.arc(x-br*0.38, y-58-br*0.42, br*0.20, Math.PI*0.9, Math.PI*1.6);
-    ctx.lineWidth = 5; ctx.strokeStyle = '#ffffff'; ctx.stroke();
+    var pulse = 0.5 + 0.5*Math.sin(globalT*4.5);
+    ctx.globalAlpha = 0.15 + 0.07*pulse;
+    ctx.fillStyle = '#38bdf8';
+    ctx.beginPath(); ctx.ellipse(x, y-2, 46, 9, 0, 0, Math.PI*2); ctx.fill();
+    ctx.fillStyle = '#bae6fd';
+    for (var si2 = 0; si2 < 3; si2++){
+      var sa = globalT*1.6 + si2*(Math.PI*2/3);
+      ctx.globalAlpha = 0.35 + 0.3*Math.sin(sa*2);
+      ctx.beginPath();
+      ctx.arc(x + Math.cos(sa)*48, y-52 + Math.sin(sa)*34, 2.4, 0, Math.PI*2);
+      ctx.fill();
+    }
     ctx.restore();
   }
 }
