@@ -9,6 +9,7 @@
 <script src="assets-data-5.js"></script>
 <script src="assets-data-6.js"></script>
 <script src="assets-data-7.js"></script>
+<script src="assets-data-8.js"></script>
 <script>
 
 (function(){
@@ -1158,13 +1159,29 @@ function scaledSprite(img, maxH, filter){
 function spriteAspect(img){
   return (img.naturalWidth || img.width) / (img.naturalHeight || img.height);
 }
-/* inimigos robôs aprovados (2 quadros cada); na fase 1 só joaninha e lagarta */
-var ENEMY_IMG = {};
-['joaninha','caranguejo','abelha','peixe','tatu','morcego','lagarta'].forEach(function(n){
-  var defer = (n !== 'joaninha' && n !== 'lagarta');
-  ENEMY_IMG[n] = [loadImg('assets/inimigo-'+n+'-1.webp', defer), loadImg('assets/inimigo-'+n+'-2.webp', defer)];
-});
-ENEMY_IMG.chefao = [loadImg('assets/inimigo-chefao.webp', true)];
+/* inimigos robôs: ciclos desenhados quadro a quadro (5-6 poses por
+   movimento), no mesmo visual da folha aprovada. Nada de sprite parado
+   deslizando nem efeito disfarçando falta de quadro: joaninha gira as
+   rodas, lagarta arqueia o corpo, caranguejo alterna as patas, abelha
+   bate as asas, peixe curva a cauda, tatu anda e rola com ciclos
+   próprios, morcego balança pendurado e bate as asas voando, e o
+   chefão tem chama e piloto animados. Na fase 1 só joaninha e lagarta
+   carregam de imediato; o resto entra adiado/por fase. */
+function enemyCycle(name, frames, defer){
+  return { img: loadImg('assets/inimigo-' + name + '-ciclo.webp?v=7', defer), frames: frames };
+}
+var ENEMY_CYCLE = {
+  joaninha:  { move: enemyCycle('joaninha', 5, false) },
+  lagarta:   { move: enemyCycle('lagarta', 6, false) },
+  caranguejo:{ move: enemyCycle('caranguejo', 6, true) },
+  abelha:    { move: enemyCycle('abelha', 6, true) },
+  peixe:     { move: enemyCycle('peixe', 6, true) },
+  tatu:      { move: enemyCycle('tatu-andando', 6, true),
+               roll: enemyCycle('tatu-rolando', 6, true) },
+  morcego:   { hang: enemyCycle('morcego-pendurado', 6, true),
+               fly:  enemyCycle('morcego-voando', 6, true) },
+  chefao:    { move: enemyCycle('chefao', 6, true) }
+};
 /* garante cenário e inimigos da fase antes de ela começar */
 function ensureStageAssets(si){
   loadDeferred(STAGES[si].zone.image);
@@ -1175,8 +1192,10 @@ function ensureStageAssets(si){
       g.run.forEach(loadDeferred);
     });
   }
-  ENEMY_POOL[si].forEach(function(n){ ENEMY_IMG[n].forEach(loadDeferred); });
-  if (si === LAST_STAGE) ENEMY_IMG.chefao.forEach(loadDeferred);
+  ENEMY_POOL[si].forEach(function(n){
+    Object.keys(ENEMY_CYCLE[n]).forEach(function(k){ loadDeferred(ENEMY_CYCLE[n][k].img); });
+  });
+  if (si === LAST_STAGE) loadDeferred(ENEMY_CYCLE.chefao.move.img);
 }
 var ENEMY_POOL = [
   ['joaninha','lagarta'],
@@ -1251,7 +1270,7 @@ function fitCanvas(){
      no toque) e o FPS volta — o visual premium fica, só a resolução
      interna alivia até sobrar fôlego de novo */
   var q = (typeof quality === 'number') ? quality : 2;
-  var dprCap = TOUCH_DEVICE ? [1.0, 1.25, 1.5][q] : [1.25, 1.5, 2][q];
+  var dprCap = TOUCH_DEVICE ? [1.0, 1.5, 2.0][q] : [1.25, 1.5, 2][q];
   var dpr = Math.min(window.devicePixelRatio || 1, dprCap);
   var cw = Math.round(w * dpr), ch = Math.round(h * dpr);
   if (canvas.width !== cw || canvas.height !== ch){
@@ -1687,18 +1706,24 @@ function buildLevel(si){
   for (var lpi=0; lpi<nLoops; lpi++){
     var loopFrac = nLoops === 1 ? 0.4 : 0.20 + (0.62 * lpi / Math.max(1, nLoops-1));
     var lx = Math.floor(st.length * loopFrac) + (rnd()-0.5)*500;
+    /* looping nunca em cima de checkpoint: renascer dentro do giro ou
+       sobre a placa de impulso é morte/confusão sem o jogador errar */
+    L.checkpoints.forEach(function(cp){
+      if (Math.abs(lx - cp.x) < 760) lx = cp.x + (lx >= cp.x ? 860 : -860);
+    });
+    lx = clamp(lx, 2400, L.goalX - 1600);
     var lr = 122;
     L.loops.push({ cx:lx, cy:GROUND_Y-lr, r:lr, done:false });
     reserve(lx-560, 1120);
-    L.dashPads.push({ x:lx-lr-215, y:GROUND_Y, anim:0, cool:0 });
+    L.dashPads.push({ x:lx-lr-215, y:GROUND_Y, anim:0, cool:0, loop:true });
     /* poucas argolas dentro do looping, premiando o giro completo */
-    for (var lri=0; lri<4; lri++){
-      var lang = Math.PI/2 - (lri/4)*Math.PI*2;
+    for (var lri=0; lri<3; lri++){
+      var lang = Math.PI/2 - (lri/3)*Math.PI*2;
       L.rings.push({ x:lx+Math.cos(lang)*(lr-40), y:GROUND_Y-lr+Math.sin(lang)*(lr-40), taken:false, ph:lri });
     }
   }
   /* placas de impulso soltas pela fase, para trechos de velocidade */
-  for (var dpi=0; dpi<(variant === 0 ? 17 : 7); dpi++){
+  for (var dpi=0; dpi<(variant === 0 ? 12 : 5); dpi++){
     var dpx = Math.floor(st.length * (0.08 + dpi*(variant === 0 ? 0.052 : 0.12))) + (rnd()-0.5)*500;
     if (free(dpx,90)) L.dashPads.push({ x:dpx, y:GROUND_Y, anim:0, cool:0 });
   }
@@ -1707,11 +1732,19 @@ function buildLevel(si){
   while (L.pits.length < st.pits && tries++ < 300){
     var pw = st.pitW + rnd()*50, px = 900 + rnd()*(st.length-1900);
     if (!free(px,pw)) continue;
-    L.pits.push({ x:px, w:pw }); reserve(px,pw);
-    /* plataforma de ajuda sobre alguns buracos */
-    if (rnd() < 0.65) L.platforms.push({ x:px+pw/2-70, y:GROUND_Y-128, w:140, moving:false });
+    L.pits.push({ x:px, w:pw });
+    /* respiro ao redor do buraco: outro buraco/rampa/espinho colado
+       na borda vira combo sem tempo de pousar e reagir */
+    reserve(px-170, pw+340);
+    /* plataforma de ajuda sobre alguns buracos: mais larga que o
+       buraco e mais baixa, para pousar e sair sem precisão de adulto */
+    if (rnd() < 0.65){
+      var helpW = Math.max(176, pw + 80);
+      L.platforms.push({ x:px+pw/2-helpW/2, y:GROUND_Y-112, w:helpW, moving:false,
+        bx:px+pw/2-helpW/2, by:GROUND_Y-112, dx:0, dy:0 });
+    }
     /* argolas sobre o buraco */
-    for (var i=0;i<3;i++) L.rings.push({ x:px+pw/2+(i-1)*64, y:GROUND_Y-150-Math.sin(i/2*Math.PI)*30, taken:false, ph:rnd()*6 });
+    if (rnd() < 0.65) for (var i=0;i<2;i++) L.rings.push({ x:px+pw/2+(i-0.5)*72, y:GROUND_Y-158-Math.sin(i*Math.PI)*18, taken:false, ph:rnd()*6 });
   }
   /* rampas */
   tries = 0;
@@ -1721,32 +1754,44 @@ function buildLevel(si){
        invisível p/ quem vinha correndo da esquerda e batia/morria sem ver */
     if (!free(rx,rw)) continue;
     L.ramps.push({ x:rx, w:rw, h:rh, up:up }); reserve(rx,rw);
-    for (var j=0;j<2;j++){
-      var fx = rx + rw*(0.3+j*0.4);
-      L.rings.push({ x:fx, y:GROUND_Y-(up? rh*(0.3+j*0.4):rh*(0.7-j*0.4))-64, taken:false, ph:rnd()*6 });
-    }
+    if (rnd() < 0.5) L.rings.push({ x:rx + rw*0.55, y:GROUND_Y-rh*0.55-64, taken:false, ph:rnd()*6 });
   }
   /* plataformas fixas e móveis */
-  var nPlat = Math.round(st.length / (variant === 3 ? 820 : 1250));
+  var nPlat = Math.round(st.length / (variant === 3 ? 1350 : 1950));
   for (var k=0;k<nPlat;k++){
     var px2 = 750 + (st.length-1500)*(k+0.5)/nPlat + (rnd()-0.5)*220;
     if (px2 < 1480) px2 += 760;   /* não empilha na assinatura da largada */
     var py = GROUND_Y - 132 - rnd()*130;
     var isMoving = L.platforms.filter(function(p){return p.moving;}).length <
       st.moving + (variant === 3 ? 9 : 0) && k % (variant === 3 ? 2 : 3) === 1;
+    var pAxis = rnd()<0.5?'x':'y', pAmp = 70+rnd()*80;
+    /* plataforma móvel vertical nunca desce até a altura do corpo de
+       quem corre embaixo (parecia atravessar o Bernardo) nem sobe
+       para fora do alcance do pulo a partir dela */
+    if (isMoving && pAxis === 'y') py = clamp(py, GROUND_Y-320, GROUND_Y-112-pAmp*0.55);
     L.platforms.push({ x:px2, y:py, w:128+rnd()*60, moving:isMoving,
-      axis: rnd()<0.5?'x':'y', amp:70+rnd()*80, spd:0.7+rnd()*0.7, ph:rnd()*6, bx:px2, by:py, dx:0, dy:0 });
-    if (rnd()<0.22) for (var m=0;m<2;m++) L.rings.push({ x:px2+34+m*64, y:py-46, taken:false, ph:rnd()*6 });
-    if (py < GROUND_Y-190 && rnd()<0.7) L.springs.push({ x:px2-90, y:GROUND_Y, anim:0 });
+      axis: pAxis, amp:pAmp, spd:0.7+rnd()*0.7, ph:rnd()*6, bx:px2, by:py, dx:0, dy:0 });
+    if (rnd()<0.14) for (var m=0;m<2;m++) L.rings.push({ x:px2+34+m*64, y:py-46, taken:false, ph:rnd()*6 });
+    if (py < GROUND_Y-190 && rnd()<0.35) L.springs.push({ x:px2-90, y:GROUND_Y, anim:0 });
   }
   /* ----- CAMINHO DE CIMA: pontes altas ligadas, com argolas e prêmios.
          Quem sobe pela mola corre por cima dos buracos e espinhos;
          quem fica embaixo enfrenta o caminho do chão. ----- */
-  var upperSegs = Math.round(st.length / (variant === 1 ? 2500 : 4600));
+  var upperSegs = Math.round(st.length / (variant === 1 ? 5200 : 7600));
   for (var us=0; us<upperSegs; us++){
     var ux = 1250 + (st.length-2500) * (us+0.5)/upperSegs + (rnd()-0.5)*260;
     if (ux < 1520) ux += 680;     /* idem: ponte alta longe da largada */
-    if (L.loops.some(function(lp){ return Math.abs(lp.cx-ux) < 620; })) ux += 760;
+    /* ponte inteira fora de looping, checkpoint e chegada: plataforma
+       cruzando o giro ou sobre o respawn é poluição e confusão */
+    for (var uGuard=0; uGuard<6; uGuard++){
+      var uEnd = ux + 1500;
+      var uBad = L.loops.some(function(lp){ return uEnd > lp.cx-lp.r-60 && ux < lp.cx+lp.r+60; }) ||
+        L.checkpoints.some(function(cp){ return cp.x > ux-160 && cp.x < uEnd; }) ||
+        uEnd > L.goalX - 700;
+      if (!uBad) break;
+      ux += 820;
+      if (ux > L.goalX - 2400) ux = 2200 + us*900;
+    }
     /* mola de subida no começo da ponte */
     if (!overPit(L, ux-170)) L.springs.push({ x:ux-170, y:GROUND_Y, anim:0, power:1260, access:true });
     var chainX = ux;
@@ -1758,18 +1803,18 @@ function buildLevel(si){
       if (uc === 2) for (var ur=0; ur<2; ur++)
         L.rings.push({ x:chainX+44+ur*76, y:uy-48, taken:false, ph:rnd()*6 });
       /* prêmio no meio da ponte alta */
-      if (uc === 2 && rnd() < 0.75)
+      if (uc === 2 && rnd() < 0.45)
         L.monitors.push({ x:chainX+uw/2, y:uy, type:['shield','speed','star','life'][(si+us)%4], broken:false, anim:0 });
       /* abelha patrulhando a ponte alta nas fases avançadas */
-      if (uc === 1 && si >= 2 && rnd() < 0.6 &&
+      if (uc === 1 && si >= 2 && rnd() < 0.3 &&
           !L.checkpoints.some(function(cp){ return Math.abs(cp.x - (chainX + uw/2)) < 460; }))
         L.enemies.push({ x:chainX+uw/2, bx:chainX+uw/2, type:'abelha', y:uy-96, cy:uy-96,
-          dir:1, range:90, spd:52+si*5, alive:true, ph:rnd()*6, t:rnd()*2, awake:false, rolling:false, vx:0, vy:0 });
+          dir:1, range:90, spd:Math.min(104, 52+si*4), alive:true, ph:rnd()*6, t:rnd()*2, awake:false, rolling:false, vx:0, vy:0 });
       chainX += uw + 105 + rnd()*45;
     }
   }
   /* molas e bumpers no caminho */
-  for (var s=0;s<8+Math.floor(si*0.8)+(variant === 2 ? 9 : variant === 1 ? 5 : 0);s++){
+  for (var s=0;s<5+Math.floor(si*0.5)+(variant === 2 ? 6 : variant === 1 ? 3 : 0);s++){
     var sx = 1000 + rnd()*(st.length-2000);
     if (free(sx,60) && !overPit(L,sx)) L.springs.push({ x:sx, y:GROUND_Y, anim:0 });
   }
@@ -1778,11 +1823,11 @@ function buildLevel(si){
     var bx2 = 1200 + rnd()*(st.length-2400), bGuard = 0;
     while (L.ramps.some(function(r){ return bx2 > r.x-90 && bx2 < r.x+r.w+90; }) && bGuard++ < 40)
       bx2 = 1200 + rnd()*(st.length-2400);
-    L.bumpers.push({ x:bx2, y:GROUND_Y-185-rnd()*70, anim:0 });
+    L.bumpers.push({ x:bx2, y:GROUND_Y-178-rnd()*44, anim:0 });
   }
   /* argolas no chão: grupos pequenos e bem espaçados, cenário limpo
      como no Sonic original — nada de fileira atrás de fileira */
-  for (var gx=900; gx<st.length-700; gx+=3400+rnd()*1300){
+  for (var gx=900; gx<st.length-700; gx+=5000+rnd()*1600){
     if (overPit(L,gx) || nearSpike(L,gx)) continue;
     var pat = (variant + Math.floor(rnd()*2)) % 4;
     if (pat === 0){ for (var a=0;a<3;a++) L.rings.push({ x:gx+a*72, y:GROUND_Y-56, taken:false, ph:rnd()*6 }); }
@@ -1800,15 +1845,38 @@ function buildLevel(si){
   }
   /* inimigos robôs — tipos novos entram conforme as fases avançam */
   var pool = ENEMY_POOL[si];
+  /* tipos equilibrados em rodízio embaralhado: nada de fase com 24
+     abelhas e 4 caranguejos só porque o sorteio quis assim */
+  var typeQueue = [], typeQi = 0;
+  function nextType(){
+    if (typeQi >= typeQueue.length){
+      typeQueue = pool.slice();
+      for (var qi=typeQueue.length-1; qi>0; qi--){
+        var qj = Math.floor(rnd()*(qi+1)), qt = typeQueue[qi];
+        typeQueue[qi] = typeQueue[qj]; typeQueue[qj] = qt;
+      }
+      typeQi = 0;
+    }
+    return typeQueue[typeQi++];
+  }
+  var typeCounts = {};
+  L.enemies.forEach(function(e){ typeCounts[e.type] = (typeCounts[e.type]||0) + 1; });
+  var typeCap = Math.ceil(st.enemies / pool.length) + 5;
   tries = 0;
-  while (L.enemies.length < st.enemies && tries++ < 3200){
-    var type = pool[Math.floor(rnd()*pool.length)];
+  while (L.enemies.length < st.enemies && tries++ < 9000){
+    var type = nextType();
+    if ((typeCounts[type]||0) >= typeCap) continue;
     var ex = 900 + rnd()*(st.length-1800);
     if (type === 'peixe'){
       if (!L.pits.length) continue;
       var pit = L.pits[Math.floor(rnd()*L.pits.length)];
       ex = pit.x + pit.w/2;
       if (L.enemies.some(function(e){ return e.type==='peixe' && Math.abs(e.x-ex)<60; })) continue;
+      /* peixe não atravessa a plataforma de ajuda do próprio buraco */
+      if (L.platforms.some(function(pl){
+        var px0 = (pl.bx != null ? pl.bx : pl.x), py0 = (pl.by != null ? pl.by : pl.y);
+        return py0 > GROUND_Y - 140 && ex > px0 && ex < px0 + pl.w;
+      })) continue;
     } else if ((type==='joaninha'||type==='caranguejo'||type==='tatu'||type==='lagarta') && overPit(L,ex)) continue;
     if (L.enemies.some(function(e){ return Math.abs(e.x-ex)<215; })) continue;
     if (L.loops.some(function(lp){ return Math.abs(lp.cx-ex)<430; })) continue;
@@ -1816,11 +1884,32 @@ function buildLevel(si){
     /* justiça: inimigo nunca nasce grudado em espinho nem patrulha por
        cima dele — combo invisível que mata sem chance de reagir */
     if (L.spikes.some(function(sk){ return ex > sk.x - 330 && ex < sk.x + sk.w + 330; })) continue;
+    /* justiça: inimigo não guarda mola, não espera logo depois de placa
+       de impulso (vem a 830px/s, sem tempo de reagir) e a patrulha dele
+       não alcança checkpoint nem espinho */
+    if (L.springs.some(function(sp){ return Math.abs(sp.x - ex) < 230; })) continue;
+    if (L.dashPads.some(function(dp){ return ex > dp.x - 80 && ex < dp.x + 920; })) continue;
+    var patrol = 110 + rnd()*140;
+    if (L.checkpoints.some(function(cp){ return Math.abs(cp.x - ex) < patrol + 190; })) continue;
+    if ((type==='joaninha'||type==='caranguejo'||type==='tatu'||type==='lagarta'||type==='abelha') &&
+        L.spikes.some(function(sk){ return ex + patrol > sk.x - 60 && ex - patrol < sk.x + sk.w + 60; })) continue;
+    /* patrulha não cruza buraco: pular o buraco e cair no inimigo que
+       guarda a borda é combo sem leitura para uma criança */
+    if ((type==='joaninha'||type==='caranguejo'||type==='tatu'||type==='lagarta'||type==='abelha') &&
+        L.pits.some(function(pt){ return ex + patrol > pt.x - 50 && ex - patrol < pt.x + pt.w + 50; })) continue;
+    /* inimigo de chão só em chão plano: em rampa ele deslizava/patrulhava
+       torto e o encontro ficava injusto na subida */
+    if (type==='joaninha'||type==='caranguejo'||type==='tatu'||type==='lagarta'){
+      var gSpawn = groundAt(L, ex);
+      if (!gSpawn || gSpawn.slope !== 0 || gSpawn.y !== GROUND_Y) continue;
+    }
     var baseSpd = { joaninha:62, caranguejo:40, abelha:56, peixe:0, tatu:48, morcego:0, lagarta:26 }[type];
+    typeCounts[type] = (typeCounts[type]||0) + 1;
     L.enemies.push({ x:ex, bx:ex, type:type,
       y: type==='abelha' ? GROUND_Y-165-rnd()*75 : (type==='morcego' ? GROUND_Y-238 : GROUND_Y),
-      cy:GROUND_Y-40, dir: rnd()<0.5?-1:1, range:110+rnd()*140,
-      spd: baseSpd + si*6 + rnd()*22, alive:true, ph:rnd()*6, t:rnd()*2, awake:false, rolling:false, vx:0, vy:0 });
+      cy:GROUND_Y-40, dir: rnd()<0.5?-1:1, range:patrol,
+      spd: Math.min(122, baseSpd + si*3 + rnd()*16), alive:true, ph:rnd()*6, t:rnd()*2, awake:false, rolling:false, vx:0, vy:0 });
+
   }
   /* chefão na última fase, guardando a placa */
   if (si === LAST_STAGE){
@@ -1844,6 +1933,8 @@ function buildLevel(si){
   /* ----- segredos: paredes falsas, molas secretas e atalho ----- */
   /* parede falsa 1: esconde um monitor bônus */
   var wall1x = groundSpot(Math.floor(st.length * 0.40));
+  var wallClear = findClear(wall1x + 95);
+  if (wallClear != null) wall1x = wallClear - 95;
   L.walls.push({ x:wall1x, w:190, found:false });
   L.monitors.push({ x:wall1x + 95, y:GROUND_Y, type:monitorTypes[(si + 2) % 4], broken:false, anim:0, secret:true });
   /* foto da família escondida atrás da parede falsa, sobre o monitor */
@@ -1857,6 +1948,8 @@ function buildLevel(si){
          com mola secreta que joga o Bernardo até ele ----- */
   if (si < 7 && !emeralds[si]){
     var ex = groundSpot(Math.floor(st.length * 0.74));
+    var exClear = findClear(ex);
+    if (exClear != null) ex = exClear;   /* mola exatamente sob o anel */
     L.walls.push({ x:ex - 100, w:200, found:false });
     L.springs.push({ x:ex, y:GROUND_Y, anim:0, secret:true, power:1240 });
     L.special = { x:ex, y:GROUND_Y - 305, taken:false, emerald:si };
@@ -1933,9 +2026,81 @@ function buildLevel(si){
   L.bumpers = L.bumpers.filter(function(bp){
     var g = groundAt(L, bp.x);
     if (!g || nearPit(bp.x) || bp.y > g.y - 105) return false;
+    /* estrela nunca sobre espinho nem guardada por patrulha */
+    if (L.spikes.some(function(sk){ return bp.x > sk.x - 50 && bp.x < sk.x + sk.w + 50; })) return false;
+    if (L.enemies.some(function(e){ return e.type !== 'chefao' && Math.abs(e.bx - bp.x) < e.range + 70; })) return false;
     return !L.platforms.some(function(pl){
       var px0 = (pl.bx != null ? pl.bx : pl.x), py0 = (pl.by != null ? pl.by : pl.y);
       return bp.x > px0 - 22 && bp.x < px0 + pl.w + 22 && bp.y > py0 - 38 && bp.y < py0 + 44;
+    });
+  });
+  /* ----- JUSTIÇA FINAL (todas as fases): nenhum combo sem reação -----
+     placa de impulso não joga em espinho/buraco/inimigo, mola não pousa
+     em perigo, plataforma não cruza looping/checkpoint/chegada e
+     inimigo não guarda mola nem checkpoint. */
+  function hazardAt(x){
+    if (overPit(L, x)) return true;
+    if (L.spikes.some(function(sk){ return x > sk.x - 96 && x < sk.x + sk.w + 96; })) return true;
+    return L.enemies.some(function(e){
+      return e.type !== 'chefao' && e.type !== 'peixe' && e.type !== 'morcego' &&
+        Math.abs(e.bx - x) < e.range + 64;
+    });
+  }
+  L.dashPads = L.dashPads.filter(function(dp){
+    if (dp.loop) return true;   /* placa do looping: trecho reservado e limpo */
+    if (L.checkpoints.some(function(cp){ return Math.abs(cp.x - dp.x) < 280; })) return false;
+    for (var dx = 180; dx <= 920; dx += 92) if (hazardAt(dp.x + dx)) return false;
+    if (L.springs.some(function(sp){ return sp.x > dp.x && sp.x < dp.x + 260; })) return false;
+    return true;
+  });
+  L.springs = L.springs.filter(function(sp){
+    if (L.checkpoints.some(function(cp){ return Math.abs(cp.x - sp.x) < 180; })) return sp.secret;
+    if (sp.access || sp.secret) return true;
+    /* mola comum lança para a frente: o pouso (~480-700px) tem que ser seguro */
+    return !hazardAt(sp.x + 420) && !hazardAt(sp.x + 540) && !hazardAt(sp.x + 660) && !hazardAt(sp.x + 780);
+  });
+  /* espinho fora da zona de pouso de rampa, buraco e mola de acesso */
+  L.spikes = L.spikes.filter(function(sk){
+    if (L.ramps.some(function(r){ return sk.x > r.x + r.w - 40 && sk.x < r.x + r.w + 520; })) return false;
+    if (L.pits.some(function(pt){ return sk.x > pt.x + pt.w - 40 && sk.x < pt.x + pt.w + 400; })) return false;
+    if (L.springs.some(function(sp){ return sp.access && sk.x > sp.x + 280 && sk.x < sp.x + 780; })) return false;
+    return true;
+  });
+  L.enemies = L.enemies.filter(function(e){
+    if (e.type === 'chefao') return true;
+    if (e.type !== 'morcego' && e.type !== 'peixe' &&
+        L.pits.some(function(pt){ return e.bx + e.range > pt.x - 50 && e.bx - e.range < pt.x + pt.w + 50; })) return false;
+    /* morcego não guarda buraco: acordar no meio do pulo é injusto */
+    if (e.type === 'morcego' &&
+        L.pits.some(function(pt){ return e.bx > pt.x - 190 && e.bx < pt.x + pt.w + 190; })) return false;
+    if (L.springs.some(function(sp){ return Math.abs(sp.x - e.bx) < 210; })) return false;
+    if (L.dashPads.some(function(dp){ return e.bx > dp.x - 60 && e.bx < dp.x + 920; })) return false;
+    if (L.checkpoints.some(function(cp){ return Math.abs(cp.x - e.bx) < e.range + 170; })) return false;
+    if (e.bx > L.goalX - 950) return false;   /* chegada limpa */
+    return true;
+  });
+  L.platforms = L.platforms.filter(function(pl){
+    var px0 = (pl.bx != null ? pl.bx : pl.x), py0 = (pl.by != null ? pl.by : pl.y);
+    if (px0 + pl.w > L.goalX - 140) return false;
+    if (L.loops.some(function(lp){
+      return px0 < lp.cx + lp.r + 24 && px0 + pl.w > lp.cx - lp.r - 24 && py0 > GROUND_Y - 310;
+    })) return false;
+    if (py0 > GROUND_Y - 215 && L.checkpoints.some(function(cp){
+      return cp.x > px0 - 30 && cp.x < px0 + pl.w + 30;
+    })) return false;
+    if (py0 > GROUND_Y - 165 && (L.springs.some(function(sp){
+      return sp.x > px0 - 30 && sp.x < px0 + pl.w + 30;
+    }) || L.dashPads.some(function(dp){
+      return dp.x > px0 - 30 && dp.x < px0 + pl.w + 30;
+    }))) return false;
+    return true;
+  });
+  /* monitor do caminho de cima só fica se a ponte dele ficou */
+  L.monitors = L.monitors.filter(function(m){
+    if (m.y >= GROUND_Y) return true;
+    return L.platforms.some(function(pl){
+      var px0 = (pl.bx != null ? pl.bx : pl.x), py0 = (pl.by != null ? pl.by : pl.y);
+      return Math.abs(py0 - m.y) < 34 && m.x > px0 - 10 && m.x < px0 + pl.w + 10;
     });
   });
   return L;
@@ -4263,7 +4428,9 @@ function drawAmbient(zone){
 }
 /* decoração do chão: o lugar continua vivo na linha da corrida */
 function drawGroundDecor(zone, L){
-  var seg = 96;
+  /* dentro de casa a decoração é espaçada: bloquinho a cada 96px
+     parecia fileira de quadrados colados na linha do chão */
+  var seg = OUTDOOR[zone.motif] ? 96 : 215;
   var start = Math.floor((camX - 60) / seg), count = Math.ceil((VIEW_W + 160) / seg);
   var m = zone.motif;
   ctx.save();
@@ -4493,31 +4660,59 @@ function groundTile(zone){
       g.fillStyle = 'rgba(255,255,255,.35)'; g.fillRect(0, top - 9, tw, 3);
     }
   } else {
-    /* dentro de casa: piso xadrez com a mesma fase do desenho antigo */
-    var rowOff = Math.floor(GROUND_Y / cell);
-    for (var ry = top, row = 0; ry < top + bodyH; ry += cell, row++){
-      for (var cx2 = 0; cx2 < cols; cx2++){
-        g.fillStyle = ((cx2 + row + rowOff) % 2) ? zone.a : zone.b;
-        g.fillRect(cx2 * cell, ry, cell + 1, cell);
+    /* dentro de casa: piso de verdade de cada ambiente — tábua corrida
+       nos quartos/sala/vovó, carpete rosa-lilás das gêmeas, lajota da
+       escolinha, pista da festa, carpete do bingo e parquet do baile.
+       Nada de xadrez colado sobre o cenário pintado. */
+    var FLOOR = {
+      quarto:['#8a5a33','#75502e','#5d3f22'], gemeas:['#d9a7b8','#c48ba0','#a96f88'],
+      casa:['#9c6b3f','#855a34','#684426'],   escola:['#e7d8b7','#cfe0d8','#a8b8a4'],
+      vovo:['#6f4525','#5d3a20','#472c16'],   festa:['#7c3aed','#6d28d9','#4c1d95'],
+      bingo:['#3b2a6b','#32235c','#241845'],  baile:['#a16207','#8a5208','#654006']
+    }[m] || ['#8a5a33','#75502e','#5d3f22'];
+    var plankH = 30;
+    for (var ry = top, row = 0; ry < top + bodyH; ry += plankH, row++){
+      g.fillStyle = row % 2 ? FLOOR[1] : FLOOR[0];
+      g.fillRect(0, ry, tw, plankH);
+      /* veios da madeira / fibra do carpete */
+      for (var gr2 = 0; gr2 < 14; gr2++){
+        var gh3 = hash01(row * 37.7 + gr2 * 13.9 + stageIdx * 71);
+        var gy2 = ry + 4 + gh3 * (plankH - 8);
+        g.strokeStyle = gr2 % 2 ? 'rgba(0,0,0,.13)' : 'rgba(255,255,255,.10)';
+        g.lineWidth = 1.3;
+        g.beginPath();
+        g.moveTo(gh3 * tw * 0.6, gy2);
+        g.quadraticCurveTo(tw * 0.5, gy2 + (gh3 - 0.5) * 5, tw * (0.55 + gh3 * 0.45), gy2);
+        g.stroke();
       }
+      /* junta entre tábuas, desencontrada por fileira */
+      g.fillStyle = 'rgba(0,0,0,.30)';
+      g.fillRect(0, ry + plankH - 2, tw, 2);
+      var seamOff = (row % 3) * cell * 2.4;
+      for (var sx3 = seamOff; sx3 < tw; sx3 += cell * 4.8) g.fillRect(sx3, ry, 2.4, plankH);
+      g.fillStyle = 'rgba(255,255,255,.10)';
+      g.fillRect(0, ry, tw, 2);
     }
+    if (m === 'festa' || m === 'bingo' || m === 'baile'){
+      /* confete/pontos de luz presos no piso da festa */
+      var dotC = ['#f472b6','#facc15','#67e8f9','#4ade80','#ffffff'];
+      for (var dt2 = 0; dt2 < 90; dt2++){
+        var dh = hash01(dt2 * 17.3 + stageIdx * 31), dh2 = hash01(dt2 * 29.1 + stageIdx * 7);
+        g.fillStyle = dotC[dt2 % 5]; g.globalAlpha = 0.35;
+        g.beginPath(); g.ellipse(dh * tw, top + 12 + dh2 * Math.min(bodyH - 20, 260), 3.4, 2.2, dh * 3, 0, Math.PI * 2); g.fill();
+      }
+      g.globalAlpha = 1;
+    }
+    /* profundidade: o piso escurece para baixo, longe da luz do cenário */
+    var depth = g.createLinearGradient(0, top, 0, top + Math.max(140, bodyH));
+    depth.addColorStop(0, 'rgba(0,0,0,0)');
+    depth.addColorStop(1, 'rgba(0,0,0,.42)');
+    g.fillStyle = depth; g.fillRect(0, top, tw, bodyH);
+    /* borda do piso: faixa clara com brilho e sombra logo abaixo */
     g.fillStyle = zone.top; g.fillRect(0, top - 9, tw, 15);
-    g.fillStyle = zone.topDark; g.fillRect(0, top + 6, tw, 5);
-    g.fillStyle = 'rgba(255,255,255,.35)'; g.fillRect(0, top - 9, tw, 3);
-    g.fillStyle = 'rgba(0,0,0,.16)'; g.fillRect(0, top + 11, tw, 7);
-    for (var sc = 0; sc < cols; sc++){
-      var spk = hash01((sc + stageIdx * cols) * 13 + stageIdx * 7);
-      if (spk > 0.55){
-        g.fillStyle = 'rgba(0,0,0,.20)';
-        g.beginPath();
-        g.ellipse(sc * cell + 8 + spk * 30, top + 30 + spk * 26, 5, 3.2, 0, 0, Math.PI * 2);
-        g.fill();
-        g.fillStyle = 'rgba(255,255,255,.16)';
-        g.beginPath();
-        g.ellipse(sc * cell + 6 + spk * 30, top + 28 + spk * 26, 3.4, 2, 0, 0, Math.PI * 2);
-        g.fill();
-      }
-    }
+    g.fillStyle = 'rgba(255,255,255,.45)'; g.fillRect(0, top - 9, tw, 3.4);
+    g.fillStyle = FLOOR[2]; g.fillRect(0, top + 6, tw, 6);
+    g.fillStyle = 'rgba(0,0,0,.20)'; g.fillRect(0, top + 12, tw, 8);
   }
   groundTileCache = { key:key, canvas:c, w:tw, h:th, top:top, ss:SS };
   return groundTileCache;
@@ -4554,6 +4749,10 @@ var vignetteCache = { key:'', canvas:null };
 function draw(){
   var scaleX = canvas.width / VIEW_W, scaleY = canvas.height / VIEW_H;
   ctx.setTransform(scaleX,0,0,scaleY,0,0);
+  /* reamostragem de qualidade alta: cenário e sprites firmes no celular,
+     sem o borrão do padrão 'low' de alguns webviews */
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = 'high';
   var st = STAGES[stageIdx], zone = st.zone;
   var L = level;
   /* fundo com parallax, sem distorcer: cenário ancorado embaixo.
@@ -4592,7 +4791,16 @@ function draw(){
     ctx.fillStyle = skyCache.grad; ctx.fillRect(0,0,VIEW_W,VIEW_H);
   }
   drawParallax(zone);
-  if (quality === 2){
+  /* sombra de contato: o cenário assenta no chão do jogo em vez de
+     parecer colado atrás dele */
+  if (quality >= 1 && level){
+    var contact = ctx.createLinearGradient(0, GROUND_Y - 58, 0, GROUND_Y + 4);
+    contact.addColorStop(0, 'rgba(2,11,38,0)');
+    contact.addColorStop(1, 'rgba(2,11,38,.20)');
+    ctx.fillStyle = contact;
+    ctx.fillRect(0, GROUND_Y - 58, VIEW_W, 62);
+  }
+  if (quality >= 1){
     /* vinheta pré-pintada no tamanho exato do canvas e carimbada 1:1,
        em vez de degradê radial recalculado sobre a tela toda */
     var vKey = canvas.width + 'x' + canvas.height;
@@ -4806,11 +5014,13 @@ function draw(){
       }
       continue;
     }
-    /* corpo */
-    for (var gy=topY; gy<VIEW_H+190; gy+=cell){
-      ctx.fillStyle = (((gx/cell)|0) + ((gy/cell)|0)) % 2 ? zone.a : zone.b;
-      ctx.fillRect(sx2, gy, cell+1, Math.min(cell, VIEW_H-gy));
-    }
+    /* corpo da rampa interna: mesmo piso do ambiente, escurecendo */
+    var rampBody = ctx.createLinearGradient(0, topY, 0, VIEW_H);
+    rampBody.addColorStop(0, zone.a); rampBody.addColorStop(1, zone.b);
+    ctx.fillStyle = rampBody;
+    ctx.fillRect(sx2, topY, cell+1, VIEW_H - topY + 60);
+    ctx.fillStyle = 'rgba(0,0,0,.20)';
+    for (var gy=topY+30; gy<VIEW_H+60; gy+=30) ctx.fillRect(sx2, gy, cell+1, 2);
     /* topo */
     ctx.fillStyle = zone.top; ctx.fillRect(sx2, topY-9, cell+1, 15);
     ctx.fillStyle = zone.topDark; ctx.fillRect(sx2, topY+6, cell+1, 5);
@@ -4926,12 +5136,31 @@ function draw(){
         }
       }
     } else {
-      ctx.fillStyle = zone.b;
-      ctx.beginPath(); ctx.roundRect(sx4, pl.y, pl.w, 26, 9); ctx.fill();
-      checker(sx4+3, pl.y+9, pl.w-6, 14, zone.a, zone.b, 23, 0);
-      ctx.fillStyle = zone.top;
-      ctx.beginPath(); ctx.roundRect(sx4-3, pl.y-8, pl.w+6, 15, 7); ctx.fill();
-      ctx.fillStyle = 'rgba(255,255,255,.4)'; ctx.fillRect(sx4+4, pl.y-8, pl.w-8, 3);
+      /* plataforma integrada ao ambiente: tábua/metal com veios,
+         topo claro e sombra embaixo — sem xadrez flutuando */
+      var platBody = ctx.createLinearGradient(0, pl.y, 0, pl.y + 28);
+      platBody.addColorStop(0, zone.a); platBody.addColorStop(1, zone.b);
+      ctx.fillStyle = platBody;
+      ctx.beginPath(); ctx.roundRect(sx4, pl.y, pl.w, 27, 9); ctx.fill();
+      if (quality > 0){
+        ctx.strokeStyle = 'rgba(0,0,0,.22)'; ctx.lineWidth = 1.6;
+        for (var pv = 0; pv < 3; pv++){
+          var pvh = hash01(pl.x * 0.41 + pv * 23.7);
+          ctx.beginPath();
+          ctx.moveTo(sx4 + 8, pl.y + 11 + pv * 6);
+          ctx.quadraticCurveTo(sx4 + pl.w/2, pl.y + 9 + pv * 6 + pvh * 4, sx4 + pl.w - 8, pl.y + 11 + pv * 6);
+          ctx.stroke();
+        }
+        ctx.fillStyle = 'rgba(255,255,255,.35)';
+        [12, pl.w - 12].forEach(function(rx3){
+          ctx.beginPath(); ctx.arc(sx4 + rx3, pl.y + 17, 2.6, 0, Math.PI * 2); ctx.fill();
+        });
+      }
+      var platTop = ctx.createLinearGradient(0, pl.y - 9, 0, pl.y + 8);
+      platTop.addColorStop(0, zone.top); platTop.addColorStop(1, zone.topDark);
+      ctx.fillStyle = platTop;
+      ctx.beginPath(); ctx.roundRect(sx4-3, pl.y-9, pl.w+6, 16, 7); ctx.fill();
+      ctx.fillStyle = 'rgba(255,255,255,.45)'; ctx.fillRect(sx4+4, pl.y-9, pl.w-8, 3.4);
     }
     if (zone.bingo || zone.baile || zone.motif === 'festa'){
       var dotCols = ['#ef4444','#3b82f6','#22c55e','#f59e0b','#ec4899'];
@@ -5276,14 +5505,38 @@ function drawMonitor(x, m){
   ctx.fillStyle = '#475569'; ctx.fillRect(x-16, baseY-9+bob*0.4, 32, 9);
 }
 function drawEnemy(x, e){
-  var frames = ENEMY_IMG[e.type];
-  var frame = 0;
-  if (e.type === 'tatu' && e.rolling) frame = 1;
-  else if (e.type === 'morcego') frame = e.awake ? 1 : 0;
-  else if (frames.length > 1) frame = Math.floor(globalT * (e.type==='abelha' ? 9 : 5) + e.ph) % 2;
-  var img = frames[frame];
-  var targetH = { joaninha:76, caranguejo:84, abelha:78, peixe:86, tatu:80, morcego:118, lagarta:72, chefao:168 }[e.type];
+  /* quadro do ciclo desenhado, sincronizado com o movimento de cada
+     inimigo: quem anda/roda avança o ciclo pelo deslocamento (e o
+     ciclo inverte sozinho ao patrulhar de volta); quem voa/nada bate
+     asa/cauda por tempo, na cadência do bicho. */
+  var cycles = ENEMY_CYCLE[e.type];
+  var cycle = cycles.move, frame = 0;
+  function byDistance(stride, frames){
+    var f = Math.floor(e.x / stride) % frames;
+    return f < 0 ? f + frames : f;
+  }
+  function byTime(fps, frames){
+    return Math.floor((e.t + e.ph) * fps) % frames;
+  }
+  if (e.type === 'tatu' && e.rolling){
+    cycle = cycles.roll; frame = byDistance(28, cycle.frames);
+  } else if (e.type === 'morcego'){
+    cycle = e.awake ? cycles.fly : cycles.hang;
+    frame = byTime(e.awake ? 11 : 3, cycle.frames);
+  } else if (e.type === 'abelha'){
+    frame = byTime(14, cycle.frames);
+  } else if (e.type === 'peixe'){
+    frame = byTime(9, cycle.frames);
+  } else if (e.type === 'chefao'){
+    frame = byTime(e.phase === 3 ? 12 : 8, cycle.frames);
+  } else {
+    var stride = { joaninha:9, caranguejo:7, lagarta:6, tatu:8 }[e.type] || 8;
+    frame = byDistance(stride, cycle.frames);
+  }
+  var img = cycle.img;
+  var targetH = { joaninha:78, caranguejo:86, abelha:80, peixe:86, tatu:88, morcego:118, lagarta:64, chefao:152 }[e.type];
   if (e.type === 'tatu' && e.rolling) targetH = 82;
+  if (e.type === 'morcego' && e.awake) targetH = 104;
   ctx.save();
   /* sombra no chão */
   var g = groundAt(level, e.x);
@@ -5293,17 +5546,20 @@ function drawEnemy(x, e){
     ctx.beginPath(); ctx.ellipse(x, g.y+7, (targetH*0.42)*hgt, 6*hgt, 0, 0, Math.PI*2); ctx.fill();
   }
   ctx.translate(x, e.cy);
-  /* sprites olham para a esquerda; espelha quando anda para a direita */
+  /* sprites olham para a esquerda; espelha quando anda para a direita
+     (caranguejo e morcego são de frente, não espelham) */
   if (['joaninha','abelha','peixe','tatu','lagarta','chefao'].indexOf(e.type) >= 0 && e.dir > 0) ctx.scale(-1,1);
-  if (e.type === 'tatu' && e.rolling) ctx.rotate(e.x / 40 * e.dir);
   if (e.type === 'peixe'){
-    var cycle = (e.t % 2.6) / 2.6;
-    if (cycle < 0.42) ctx.rotate(-0.7 + (cycle/0.42) * 1.4);
+    /* o corpo já curva quadro a quadro; a inclinação só acompanha o arco do salto */
+    var cycleT = (e.t % 2.6) / 2.6;
+    if (cycleT < 0.42) ctx.rotate(-0.45 + (cycleT/0.42) * 0.9);
   }
   if (e.invuln > 0 && Math.floor(globalT*16)%2) ctx.globalAlpha = 0.4;
   if (img && img.complete && img.naturalWidth){
-    var w = targetH * spriteAspect(img);
-    ctx.drawImage(scaledSprite(img, 300), -w/2, -targetH/2, w, targetH);
+    var cellW = img.naturalWidth / cycle.frames;
+    var w = targetH * cellW / img.naturalHeight;
+    ctx.drawImage(img, frame * cellW, 0, cellW, img.naturalHeight,
+                  -w/2, -targetH/2, w, targetH);
   } else {
     ctx.fillStyle = '#ef4444'; ctx.beginPath(); ctx.arc(0,0,34,0,Math.PI*2); ctx.fill();
   }

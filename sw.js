@@ -1,5 +1,5 @@
 /* Jogo do Bernardo - service worker (cache offline) */
-var CACHE = 'bernardo-v1';
+var CACHE = 'bernardo-v2';
 var FILES = [
   './',
   'index.html',
@@ -10,6 +10,7 @@ var FILES = [
   'assets-data-5.js',
   'assets-data-6.js',
   'assets-data-7.js',
+  'assets-data-8.js',
   'manifest.webmanifest',
   'og-image.svg',
   'icon.svg'
