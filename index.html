@@ -772,7 +772,7 @@
       <button class="chip-btn" id="installBtn" hidden>📲 Instalar o jogo</button>
     </div>
     <button class="dev-credit" id="devCreditBtn" aria-haspopup="dialog">Desenvolvido por Rafael Gimenes Tejeda</button>
-    <span aria-hidden="true" style="position:absolute;right:10px;bottom:8px;font-size:10px;font-weight:800;color:#ffffff59;pointer-events:none">v35</span>
+    <span aria-hidden="true" style="position:absolute;right:10px;bottom:8px;font-size:10px;font-weight:800;color:#ffffff59;pointer-events:none">v36</span>
   </div>
 
   <!-- MODAL DO DESENVOLVEDOR: abre pelo crédito da tela inicial -->
@@ -878,7 +878,7 @@
     <div class="cine-rings" id="cineRings"></div>
     <div class="cine-sister elena" id="cineSister2" aria-hidden="true"><img id="cineElena" src="assets/elena-voando-1.webp?v=6" alt=""></div>
     <div class="cine-sister manu" id="cineSister1" aria-hidden="true"><img id="cineManu" src="assets/manu-voando-1.webp?v=6" alt=""></div>
-    <img class="cine-runner" id="cineRunner" src="assets/corrida-1.webp" alt="Bernardo correndo">
+    <img class="cine-runner" id="cineRunner" src="assets/corrida-1.webp?v=36" alt="Bernardo correndo">
     <div class="cine-logo" aria-label="BERNARDO"><span>B</span><span>E</span><span>R</span><span>N</span><span>A</span><span>R</span><span>D</span><span>O</span></div>
     <div class="cine-sub">★ UMA AVENTURA DE VELOCIDADE ★</div>
     <div class="cine-skip">TOQUE PARA PULAR ▶</div>
@@ -923,7 +923,7 @@
       <div class="credits-cap">O herói mais rápido do mundo</div>
       <div class="credits-role">ESTRELA</div>
       <div class="credits-name">BERNARDO</div>
-      <img class="credits-photo" data-src="assets/corrida-4.webp" alt="Bernardo correndo">
+      <img class="credits-photo" data-src="assets/corrida-4.webp?v=36" alt="Bernardo correndo">
       <div class="credits-cap">Correndo atrás das argolas douradas</div>
       <div class="credits-role">COMPANHEIRAS DE AVENTURA</div>
       <div class="credits-name">MANU 💗 E ELENA 💜</div>
@@ -1104,7 +1104,7 @@ var IMG = {
 };
 /* ciclo de corrida completo: 8 quadros gerados a partir dos sprites aprovados */
 IMG.run = [];
-for (var rfi = 1; rfi <= 8; rfi++) IMG.run.push(loadImg('assets/corrida-' + rfi + '.webp'));
+for (var rfi = 1; rfi <= 8; rfi++) IMG.run.push(loadImg('assets/corrida-' + rfi + '.webp?v=36'));
 /* giro em bola quadro a quadro de verdade: 8 desenhos do Bernardo
    enrolado, cada um numa posição do giro (capuz, roupa, braços e pés
    mudam de lugar a cada quadro) — nada de girar um sprite parado
@@ -1696,7 +1696,7 @@ var jumpPressedAt = -9, jumpBuffer = 0;
 var P = null;
 function newPlayer(x, y){
   return { x:x, y:y, w:44, h:96, vx:0, vy:0, face:1, onGround:true, rolling:false,
-           coyote:0, invuln:0, runT:0, runPhase:0, squash:0, rollPhase:7, ballPose:'run', poseT:0, trail:[],
+           coyote:0, invuln:0, runT:0, runPhase:0, runPose:false, skidPose:false, squash:0, rollPhase:7, ballPose:'run', poseT:0, trail:[],
            dead:0, loop:null, groundY:y, slope:0, plat:null };
 }
 
@@ -2881,7 +2881,7 @@ function updateBallAnim(dt, speed){
     else P.ballPose = 'run';   /* mola/dano no ar: desenrola direto p/ o pulo */
   } else if (P.ballPose === 'untuck'){
     P.poseT += dt;
-    if (P.poseT >= 0.09) P.ballPose = 'run';
+    if (P.poseT >= 0.09){ P.ballPose = 'run'; P.runPhase = 0; }
   }
 }
 function tryJump(){
@@ -3119,6 +3119,7 @@ function updatePlayer(dt){
   P.onGround = landed;
   if (landed && !wasGround){
     P.rolling = P.rolling && Math.abs(P.vx) > 200;
+    if (!P.rolling && Math.abs(P.vx) > 55){ P.runPose = true; P.runPhase = 0; }
     if (fallV > 300){
       var nDust = fallV > 760 ? 12 : 7;
       for (var di = 0; di < nDust; di++)
@@ -3361,19 +3362,39 @@ function updatePlayer(dt){
     P.trail[ti].t += dt;
     if (P.trail[ti].t > 0.22) P.trail.splice(ti, 1);
   }
-  if (P.ballPose !== 'run' && spdAbs > 430){
+  /* derrapagem: ele vira para o lado novo mas o corpo ainda desliza
+     para o velho — pose de freada travada no quadro de contato, sem
+     perna correndo ao contrário do movimento */
+  P.skidPose = P.onGround && !P.rolling && P.vx * P.face < -90;
+  /* entra/sai da pose de corrida com histerese: sem piscar entre
+     parado e correndo quando a velocidade oscila no limiar, e a
+     corrida sempre começa pelo quadro de contato */
+  if (!P.runPose && P.onGround && !P.rolling && !P.skidPose && spdAbs > 55){
+    P.runPose = true; P.runPhase = 0;
+  } else if (P.runPose && (spdAbs < 32 || P.rolling)) P.runPose = false;
+  /* rastro espaçado por distância: fantasma a cada quadro virava
+     perna duplicada sobre o corpo */
+  var trailFar = !P.trail.length || Math.abs(P.x - P.trail[0].x) > 38;
+  if (trailFar && P.ballPose !== 'run' && spdAbs > 430){
     P.trail.unshift({ x:P.x, y:P.y, frame:ballFrameIdx(), t:0, face:P.face, kind:'ball' });
-    if (P.trail.length > 12) P.trail.pop();
-  } else if (P.ballPose === 'run' && spdAbs > 560){
+    if (P.trail.length > 8) P.trail.pop();
+  } else if (trailFar && P.ballPose === 'run' && P.runPose && spdAbs > 560){
     P.trail.unshift({ x:P.x, y:P.y, t:0, face:P.face, runPhase:P.runPhase, kind:'run' });
-    if (P.trail.length > 12) P.trail.pop();
+    if (P.trail.length > 8) P.trail.pop();
   }
   if (Math.abs(P.vx) > 815) unlockAch('velocidade');
   P.runT += Math.abs(P.vx) * dt;
-  /* passos proporcionais à velocidade: devagar = passadas lentas, rápido = pernas voando */
-  if (P.onGround && !P.rolling && Math.abs(P.vx) > 30){
+  /* CORRIDA SINCRONIZADA COM O CHÃO: a fase avança pela distância
+     percorrida (1 quadro a cada 38px), não pelo relógio. Devagar as
+     pernas acompanham o chão sem patinar/deslizar; rápido elas voam
+     na mesma proporção. Antes havia um piso de 6 quadros/s: a 40px/s
+     ele deslizava com as pernas a mil, e a pose parecia congelada
+     deslizando sobre a areia. Sinalizado pela direção do olhar:
+     freando, a fase não corre ao contrário do corpo. */
+  if (P.onGround && !P.rolling && !P.skidPose && P.runPose){
     var stepBefore = Math.floor(P.runPhase / 4);
-    P.runPhase += dt * clamp(5.5 + Math.abs(P.vx) / 52, 6, 20);
+    P.runPhase += clamp(P.vx * P.face / 38, -4, 26) * dt;
+    if (P.runPhase < 0) P.runPhase += 8;
     /* passada: som e poeirinha exatamente quando o quadro do pé troca */
     if (Math.floor(P.runPhase / 4) !== stepBefore && Math.abs(P.vx) > 170){
       SFX.step(L.zone.motif);
@@ -6569,7 +6590,7 @@ function drawPlayer(){
           ctx.drawImage(scaledSprite(gimg, 256), -gsz/2, -gsz/2, gsz, gsz);
         }
       } else {
-        var rimg = dset ? dset.run[Math.floor(gh.runPhase || 0) % 4]
+        var rimg = dset ? dset.run[Math.floor((gh.runPhase || 0) / 2) % 4]
                         : IMG.run[Math.floor(gh.runPhase || 0) % 8];
         if (rimg && rimg.complete && rimg.naturalWidth){
           ctx.translate(gh.x - camX, gh.y);
@@ -6589,26 +6610,38 @@ function drawPlayer(){
     var img, targetH;
     var dset2 = dressedSprites(outfit);
     if (celebrating){ img = dset2 ? dset2.comemorando : IMG.win; targetH = dset2 ? 182 : 158; }
-    else if (!P.onGround && P.dead===0){ img = dset2 ? dset2.pulando : IMG.jump; targetH = dset2 ? 156 : 148; }
-    else if (Math.abs(P.vx) > 30){
-      img = dset2 ? dset2.run[Math.floor(P.runPhase) % 4]
+    else if (!P.onGround && P.dead===0){
+      /* pulo em fases quadro a quadro, pelo movimento vertical:
+         subindo de braços para cima, no topo encolhe as pernas,
+         caindo abre o corpo para pousar — nada de uma pose só
+         congelada o pulo inteiro */
+      if (P.vy < -240){ img = dset2 ? dset2.pulando : IMG.jump; }
+      else if (P.vy < 230){ img = dset2 ? dset2.run[1] : IMG.run[1]; }
+      else if (P.vy < 560){ img = dset2 ? dset2.run[0] : IMG.run[0]; }
+      else { img = dset2 ? dset2.run[2] : IMG.run[2]; }
+      targetH = dset2 ? 156 : 150;
+    }
+    else if (P.skidPose){
+      img = dset2 ? dset2.run[0] : IMG.run[0];
+      targetH = dset2 ? 156 : 150;
+    }
+    else if (P.runPose){
+      /* roupinha tem 4 quadros e a clássica 8: a roupinha troca a
+         cada 2 fases, para o ciclo durar o mesmo nas duas (antes a
+         roupinha corria com as pernas no dobro da velocidade) */
+      img = dset2 ? dset2.run[Math.floor(P.runPhase / 2) % 4]
                   : IMG.run[Math.floor(P.runPhase) % 8];
       targetH = dset2 ? 156 : 150;
     } else { img = dset2 ? dset2.parado : IMG.parado; targetH = dset2 ? 156 : 150; }
 
     ctx.save();
     ctx.globalAlpha = blink;
-    var bob = 0;
-    if (celebrating) bob = -Math.abs(Math.sin(celebrateT*7))*20;
-    else if (P.onGround && Math.abs(P.vx) > 30) bob = -Math.abs(Math.sin(P.runPhase * Math.PI / 2)) * 3;
-    else if (P.onGround) bob = Math.sin(globalT*2.4)*2.4;
+    /* sem balanço, inclinação ou espremida por efeito sobre o sprite:
+       o movimento é a troca dos quadros desenhados, registrados na
+       mesma altura e com o pé na mesma base em todo o ciclo */
+    var bob = celebrating ? -Math.abs(Math.sin(celebrateT*7))*20 : 0;
     ctx.translate(x, y + bob);
     ctx.scale(P.face, 1);
-    /* inclinação para frente conforme ganha velocidade */
-    if (!P.onGround) ctx.rotate(clamp(fwd/2600, -0.22, 0.22));
-    else if (Math.abs(P.vx) > 30) ctx.rotate(clamp(fwd, 0, 820) / 820 * 0.15);
-    var sq = P.squash * 0.16;
-    ctx.scale(1+sq, 1-sq);
     if (img && img.complete && img.naturalWidth){
       var w = targetH * spriteAspect(img);
       var bf = bernardoFilter();
@@ -6701,7 +6734,7 @@ function frame(ts){
   }
 }
 var perfFrames = 0, perfTime = 0, perfWorst = 0;
-window.__bernardoPerf = { version:'v35', fps:0, worstMs:0, quality:quality };
+window.__bernardoPerf = { version:'v36', fps:0, worstMs:0, quality:quality };
 function frameBody(ts){
   if (!lastTs) lastTs = ts;
   var rawMs = ts - lastTs;
@@ -7344,7 +7377,10 @@ var dressedCache = {};
 function dressedSprites(id){
   if (!DRESSED[id]) return null;
   if (dressedCache[id]) return dressedCache[id];
-  function L(pose){ return loadImg('assets/roupa-' + id + '-' + pose + '.webp'); }
+  function L(pose){
+    var v = (pose.indexOf('corrida') === 0 || pose === 'pulando') ? '?v=36' : '';
+    return loadImg('assets/roupa-' + id + '-' + pose + '.webp' + v);
+  }
   var set = {
     parado: L('parado'), pulando: L('pulando'), comemorando: L('comemorando'),
     agachado: L('agachado'),
@@ -7357,12 +7393,15 @@ function dressedSprites(id){
 var CLASSIC_POSE = {
   parado:'assets/sprite-parado.webp', pulando:'assets/sprite-pulando.webp',
   comemorando:'assets/sprite-comemorando.webp', agachado:'assets/giro-8.webp',
-  'corrida-1':'assets/corrida-1.webp', 'corrida-2':'assets/corrida-2.webp',
-  'corrida-3':'assets/corrida-3.webp', 'corrida-4':'assets/corrida-4.webp',
+  'corrida-1':'assets/corrida-1.webp?v=36', 'corrida-2':'assets/corrida-2.webp?v=36',
+  'corrida-3':'assets/corrida-3.webp?v=36', 'corrida-4':'assets/corrida-4.webp?v=36',
   'giro-1':'assets/giro-1.webp'
 };
 function outfitPoseSrc(id, pose){
-  if (DRESSED[id]) return 'assets/roupa-' + id + '-' + pose + '.webp';
+  if (DRESSED[id]){
+    var v = (pose.indexOf('corrida') === 0 || pose === 'pulando') ? '?v=36' : '';
+    return 'assets/roupa-' + id + '-' + pose + '.webp' + v;
+  }
   return CLASSIC_POSE[pose] || ('assets/' + pose + '.webp');
 }
 var GOLD_FILTER = 'sepia(0.85) saturate(4.2) hue-rotate(-12deg) brightness(1.38) contrast(1.04)';
@@ -8292,13 +8331,11 @@ function updateSisters(dt){
       }
     }
 
-    /* ciclo de corrida de 8 quadros com a MESMA fórmula do Bernardo
-       (runPhase += dt * clamp(5.5 + |vx|/52, 6, 20)): devagar as
-       passadinhas são lentas, rápido as perninhas voam — animação
-       proporcional à velocidade, sem quadro congelado deslizando */
+    /* ciclo de corrida de 8 quadros pela distância, igual ao Bernardo:
+       a fase acompanha o chão, sem patinar devagar nem congelar */
     var speed = Math.hypot(s.vx, s.mode === 'fly' ? s.vy : 0);
     s.runRate = (s.mode === 'ground' && Math.abs(s.vx) > 30)
-      ? clamp(5.5 + Math.abs(s.vx) / 52, 6, 20) : 0;
+      ? clamp(Math.abs(s.vx) / 30, 0, 20) : 0;
     if (s.runRate > 0.05){
       var before = Math.floor(s.runPhase / 4);
       s.runPhase += dt * s.runRate;
@@ -8315,8 +8352,11 @@ function updateSisters(dt){
       s.spin += (s.mode === 'fly' ? (11 + speed / 30) * s.face : s.vx / 37) * dt;
     /* quadros do rabinho girando: avança de quadro em quadro, mais
        rápido conforme a velocidade — sem giro contínuo por efeito */
-    if (s.mode === 'fly') s.propPhase += dt * (17 + Math.min(9, speed / 90));
-    else if (s.mode === 'air') s.propPhase += dt * 14;
+    /* rabinho em ritmo legível: a 17-26 quadros/s o ciclo de 6 poses
+       aliasava na tela do celular e parecia pose fixa; 11-15/s mostra
+       a hélice girando quadro a quadro, mais rápida com a velocidade */
+    if (s.mode === 'fly') s.propPhase += dt * (11 + Math.min(4, speed / 160));
+    else if (s.mode === 'air') s.propPhase += dt * 10;
     /* brilhinhos rosa/lilás ficando para trás no voo */
     s.trailT -= dt;
     if (s.mode === 'fly' && !s.ball && s.trailT <= 0){
@@ -8471,8 +8511,10 @@ function renderMap(){
   });
   /* Bernardo correndo no cartão da fase atual, quadro a quadro */
   stopMapFrames();
-  var mf = 1;
+  var mf = 1, mt = 0;
   mapFrameTimer = setInterval(function(){
+    mt++;
+    if (DRESSED[outfit] && mt % 2) return;
     mf = mf % (DRESSED[outfit] ? 4 : 8) + 1;
     var boy = $('mapBoy');
     if (boy) boy.src = outfitPoseSrc(outfit, 'corrida-' + mf);
@@ -8512,7 +8554,7 @@ function startIntro(){
     var mi = $('cineManu'), ei = $('cineElena');
     if (mi) mi.src = 'assets/manu-voando-' + sf + '.webp?v=6';
     if (ei) ei.src = 'assets/elena-voando-' + ((sf + 2) % 6 + 1) + '.webp?v=6';
-    if (tick % 2 === 0){
+    if (tick % (DRESSED[outfit] ? 4 : 2) === 0){
       frame = frame % (DRESSED[outfit] ? 4 : 8) + 1;
       var el = $('cineRunner');
       if (el) el.src = outfitPoseSrc(outfit, 'corrida-' + frame);
