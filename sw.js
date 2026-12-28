@@ -1,9 +1,9 @@
-/* Jogo do Bernardo - service worker (v37, raiz do GitHub Pages)
+/* Jogo do Bernardo - service worker (v38, raiz do GitHub Pages)
    Página rede-primeiro (correção nova entra na hora); arquivos do
    pacote em cache para jogar offline e o convite de instalação. */
-var CACHE = 'bernardo-v37';
+var CACHE = 'bernardo-v38';
 var CORE = [
-  '', 'index.html', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'icon.svg', 'og-image.svg', 'assets-data-1.js', 'assets-data-2.js', 'assets-data-3.js', 'assets-data-4.js', 'assets-data-5.js', 'assets-data-6.js', 'assets-data-7.js', 'assets-data-8.js'
+  '', 'index.html', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png', 'icon.svg', 'og-image.svg', 'assets-data-1.js', 'assets-data-2.js', 'assets-data-3.js', 'assets-data-4.js', 'assets-data-5.js', 'assets-data-6.js', 'assets-data-7.js', 'assets-data-8.js'
 ];
 self.addEventListener('install', function (event) {
   event.waitUntil(

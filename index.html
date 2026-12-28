@@ -47,8 +47,8 @@
 <meta name="twitter:title" content="Bernardo - Jogo de plataforma">
 <meta name="twitter:description" content="Jogo de plataforma com 13 fases: corra, pule, colete argolas e jogue direto no celular, sem instalar nada.">
 <meta name="twitter:image" content="https://rafaelgtejeda.github.io/Jogo-do-Bernardo-/og-image.jpg">
-<link rel="icon" href="icon-192.png">
-<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="icon" href="icon-192.png?v=38">
+<link rel="apple-touch-icon" href="icon-192.png?v=38">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -56,6 +56,10 @@
      mesmo com rede lenta no webview, e a fonte troca quando chegar -->
 <link href="https://fonts.googleapis.com/css2?family=Bungee&family=Nunito:wght@700;800;900&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 <noscript><link href="https://fonts.googleapis.com/css2?family=Bungee&family=Nunito:wght@700;800;900&display=swap" rel="stylesheet"></noscript>
+<link rel="preload" as="image" href="assets/cenario-01-quarto-do-bernardo.webp" fetchpriority="high">
+<link rel="preload" as="image" href="assets/sprite-comemorando.webp" fetchpriority="high">
+<link rel="preload" as="image" href="assets/manu-voando-1.webp">
+<link rel="preload" as="image" href="assets/elena-voando-1.webp">
 <style>
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
   html,body{margin:0;padding:0;height:100%;background:#04103a;color:#fff;font-family:Nunito,system-ui,sans-serif;overscroll-behavior:none}
@@ -549,44 +553,95 @@
 
   .btn.pink{background:linear-gradient(180deg,#f9a8d4,#ec4899 55%,#be185d);color:#fff;box-shadow:0 6px 0 #831843,0 14px 26px #0008}
   .btn.purple{background:linear-gradient(180deg,#d8b4fe,#a855f7 55%,#7e22ce);color:#fff;box-shadow:0 6px 0 #581c87,0 14px 26px #0008}
-  /* ---------- ABERTURA CINEMATOGRÁFICA ---------- */
-  /* abertura equilibrada: título e crédito no topo, Bernardo e as
-     irmãs no MEIO da tela (nada espremido embaixo, sem faixa preta,
-     título/crédito sem cobrir os personagens) */
-  #introScreen{background:radial-gradient(ellipse at 50% 42%,#1d4ed838 0%,#04103ab8 55%,#020b26f2 100%);overflow:hidden;cursor:pointer;z-index:30;
-    justify-content:flex-start;padding-top:max(7cqh,env(safe-area-inset-top,0px))}
+  /* ---------- ABERTURA CINEMATOGRÁFICA (v38) ----------
+     Cena CLARA e viva: o cenário pintado aparece inteiro (nada do véu
+     escuro que apagava a praia), o fundo passeia, linhas de velocidade
+     e poeira correm para trás e os personagens NUNCA param: Bernardo
+     entra correndo quadro a quadro e continua correndo no lugar,
+     Manu e Elena voam atrás balançando sem congelar no fim da entrada.
+     Os quadros ficam empilhados e pré-decodificados — trocar o src de
+     um <img> a cada quadro era o que travava/deslizava em pose fixa. */
+  #introScreen{background:linear-gradient(180deg,rgba(2,11,38,.30) 0%,transparent 27%,transparent 60%,rgba(2,11,38,.34) 100%);
+    overflow:hidden;cursor:pointer;z-index:30;justify-content:flex-start;
+    padding-top:max(8.5cqh,env(safe-area-inset-top,0px))}
+  /* luz do sol quente pulsando no canto da cena */
+  #introScreen::before{content:"";position:absolute;inset:0;pointer-events:none;
+    background:radial-gradient(circle at 82% 12%,rgba(254,240,138,.55) 0%,rgba(250,204,21,.18) 26%,transparent 52%);
+    animation:cineSun 2.6s ease-in-out infinite alternate}
+  @keyframes cineSun{from{opacity:.65}to{opacity:1}}
   .cine-rings{position:absolute;inset:0;overflow:hidden;pointer-events:none}
-  .cine-ring{position:absolute;border-radius:50%;border:solid #facc15;box-shadow:inset 0 0 0 2px #b45309,0 0 18px #facc15aa;animation:ringFly linear both}
-  @keyframes ringFly{from{transform:translate(-18vw,0) rotate(0deg)}to{transform:translate(118vw,-9vh) rotate(560deg)}}
-  .cine-runner{position:absolute;bottom:21cqh;left:0;height:min(260px,40cqh);z-index:2;filter:drop-shadow(0 14px 16px #000a);animation:runnerCross 2.6s cubic-bezier(.3,.7,.4,1) both;pointer-events:none}
-  @keyframes runnerCross{0%{transform:translateX(-115%)}62%{transform:translateX(calc(52cqw - 50%))}78%{transform:translateX(calc(58cqw - 50%)) translateY(-16px)}100%{transform:translateX(calc(57cqw - 50%))}}
-  /* Irmãzinhas VOANDO igual ao Tails atrás do Bernardo: animação
-     quadro a quadro de verdade (6 quadros do rabinho girando atrás
-     do corpo, trocados via JS igual ao ciclo de corrida dele).
-     Nada de balanço, escala, brilho ou hélice desenhada por cima de
-     sprite parado — o movimento é a troca dos quadros desenhados. */
-  .cine-sister{position:absolute;left:0;z-index:2;pointer-events:none;will-change:transform;
-    animation:sistersFlyIn 2.9s cubic-bezier(.22,.61,.21,1) both}
-  .cine-sister.manu{bottom:34cqh;animation-delay:.12s}
-  .cine-sister.elena{bottom:46cqh;animation-delay:.34s}
-  @keyframes sistersFlyIn{
-    0%{transform:translate(-52vw,9vh)}
-    38%{transform:translate(calc(var(--fly-x) * .55),-4.5vh)}
-    68%{transform:translate(calc(var(--fly-x) * 1.04),-1vh)}
-    86%{transform:translate(calc(var(--fly-x) * .995),.8vh)}
-    100%{transform:translate(var(--fly-x),0)}}
-  .cine-sister.manu{--fly-x:16cqw}
-  .cine-sister.elena{--fly-x:29cqw}
-  .cine-sister img{display:block;height:min(152px,22cqh);
-    filter:drop-shadow(0 12px 14px #000a)}
-  .cine-sister.elena img{height:min(138px,20cqh)}
-  .map-sister{transform:translate(-50%,-92%)}
-  .cine-logo{position:relative;z-index:3;font-family:Bungee,cursive;line-height:.95;font-size:clamp(44px,14.5cqw,118px);letter-spacing:.02em;margin-top:0;transform:rotate(-2deg);filter:drop-shadow(0 4px 0 #7c2d12) drop-shadow(0 14px 26px #020b2699)}
-  .cine-logo span{display:inline-block;color:#fbbf24;-webkit-text-stroke:.028em #92400e;animation:letterSlam .62s cubic-bezier(.2,1.32,.3,1) both}
-  @keyframes letterSlam{0%{transform:translateY(-.65em) rotate(-4deg);opacity:0}60%{opacity:1}100%{transform:translateY(0) rotate(0);opacity:1}}
-  .cine-sub{position:relative;z-index:3;margin-top:10px;font-family:Bungee,cursive;font-size:clamp(12px,4.1cqw,30px);white-space:nowrap;color:#fff;text-shadow:0 2px 7px rgba(2,11,38,.65);letter-spacing:.08em;animation:cineFade .7s ease 1.9s both}
-  .cine-skip{position:absolute;bottom:max(6cqh,env(safe-area-inset-bottom,0px),var(--bottom-padding,0px));left:0;right:0;z-index:4;font-weight:900;color:#fde68a;text-shadow:1px 1px 0 #000;font-size:15px;letter-spacing:.06em;animation:cineFade .5s ease 1.1s both,blink 1.15s steps(2,start) 1.6s infinite}
+  /* linhas de velocidade correndo para trás (ele corre para a direita) */
+  .cine-streak{position:absolute;height:5px;border-radius:99px;pointer-events:none;
+    background:linear-gradient(90deg,transparent,rgba(255,255,255,.85),transparent);
+    animation:cineStreak linear infinite;will-change:transform,opacity}
+  @keyframes cineStreak{0%{transform:translateX(115cqw);opacity:0}
+    12%{opacity:.9}88%{opacity:.9}100%{transform:translateX(-45cqw);opacity:0}}
+  /* pilha de quadros pré-decodificados: só a classe .on muda */
+  .cine-stack{position:relative;height:100%}
+  .cine-stack img{position:absolute;inset:0;height:100%;width:100%;object-fit:contain;
+    opacity:0;pointer-events:none;filter:drop-shadow(0 12px 14px rgba(2,11,38,.45))}
+  .cine-stack img.on{opacity:1}
+  .cine-runner{position:absolute;left:50%;bottom:18.5cqh;height:min(310px,35cqh);aspect-ratio:11/10;
+    z-index:2;pointer-events:none;will-change:transform;
+    animation:runnerCross 1.55s cubic-bezier(.16,1,.3,1) both}
+  @keyframes runnerCross{0%{transform:translateX(calc(-50% - 95cqw)) }
+    70%{transform:translateX(calc(-50% + 4cqw))}
+    100%{transform:translateX(-42%)}}
+  /* corrida no lugar: sobe e desce no ritmo das passadas, sem parar */
+  .cine-bob{height:100%;animation:cineBob .31s ease-in-out infinite alternate;will-change:transform}
+  @keyframes cineBob{from{transform:translateY(0) rotate(-1.2deg)}to{transform:translateY(-13px) rotate(.6deg)}}
+  .cine-shadow{position:absolute;left:16%;right:10%;bottom:-16px;height:24px;border-radius:50%;
+    background:radial-gradient(ellipse at center,rgba(2,11,38,.5),transparent 68%);
+    animation:cineShadow .31s ease-in-out infinite alternate}
+  @keyframes cineShadow{from{transform:scaleX(1);opacity:.95}to{transform:scaleX(.8);opacity:.6}}
+  /* poeira levantando atrás dos pés */
+  .cine-dust{position:absolute;bottom:2px;width:26px;height:26px;border-radius:50%;pointer-events:none;
+    background:radial-gradient(circle,rgba(255,255,255,.75),transparent 70%);
+    animation:cineDust .62s ease-out infinite}
+  .cine-dust.d1{left:6%}.cine-dust.d2{left:14%;animation-delay:.21s}.cine-dust.d3{left:2%;animation-delay:.42s}
+  @keyframes cineDust{0%{transform:translate(0,0) scale(.5);opacity:.9}
+    100%{transform:translate(-74px,-26px) scale(1.7);opacity:0}}
+  /* irmãzinhas VOANDO atrás: entrada em arco + balanço contínuo */
+  .cine-sister{position:absolute;z-index:2;pointer-events:none;will-change:transform;
+    animation:sistersFlyIn 1.9s cubic-bezier(.16,1,.3,1) both}
+  .cine-sister.manu{left:3cqw;bottom:37cqh;height:min(158px,17.5cqh);aspect-ratio:5/4;animation-delay:.18s}
+  .cine-sister.elena{left:23cqw;bottom:47cqh;height:min(142px,15.5cqh);aspect-ratio:5/4;animation-delay:.38s}
+  @keyframes sistersFlyIn{0%{transform:translate(-72cqw,7cqh) rotate(-6deg)}
+    65%{transform:translate(3cqw,-2.4cqh) rotate(2deg)}
+    100%{transform:translate(0,0) rotate(0)}}
+  .cine-sister .cine-float{height:100%;will-change:transform;
+    animation:cineFloat 1.5s ease-in-out infinite alternate}
+  .cine-sister.elena .cine-float{animation-duration:1.85s;animation-delay:.4s}
+  @keyframes cineFloat{from{transform:translateY(9px) rotate(-2.6deg)}
+    to{transform:translateY(-13px) rotate(2.2deg)}}
+  .cine-logo{position:relative;z-index:3;font-family:Bungee,cursive;line-height:.95;
+    font-size:clamp(44px,14.5cqw,118px);letter-spacing:.02em;margin-top:0;transform:rotate(-2deg);
+    filter:drop-shadow(0 4px 0 #7c2d12) drop-shadow(0 14px 26px rgba(2,11,38,.6))}
+  .cine-logo span{display:inline-block;color:#fbbf24;-webkit-text-stroke:.028em #92400e;
+    animation:letterSlam .72s cubic-bezier(.2,1.4,.3,1) both;will-change:transform,opacity}
+  @keyframes letterSlam{0%{transform:translateY(-1.15em) scale(1.4) rotate(-8deg);opacity:0}
+    52%{opacity:1}
+    72%{transform:translateY(.045em) scale(.94,1.08) rotate(1deg)}
+    100%{transform:translateY(0) scale(1) rotate(0);opacity:1}}
+  .cine-spark{position:absolute;font-style:normal;color:#fef9c3;pointer-events:none;
+    text-shadow:0 0 14px #facc15,0 0 5px #fff;opacity:0;animation:sparkPop 2.4s ease-in-out infinite}
+  .cine-spark.s1{left:-.3em;top:-.24em;font-size:.36em;animation-delay:2.15s}
+  .cine-spark.s2{right:-.32em;top:-.32em;font-size:.44em;animation-delay:2.7s}
+  .cine-spark.s3{right:.6em;bottom:-.34em;font-size:.3em;animation-delay:3.25s}
+  .cine-sub{position:relative;z-index:3;margin-top:12px;font-family:Bungee,cursive;
+    font-size:clamp(12px,4.1cqw,30px);white-space:nowrap;color:#fff;letter-spacing:.08em;
+    text-shadow:0 2px 0 #1d4ed8,0 4px 14px rgba(2,11,38,.75);
+    animation:cineFade .7s cubic-bezier(.2,1.3,.3,1) 2.05s both}
+  .cine-skip{position:absolute;left:50%;transform:translateX(-50%);z-index:4;white-space:nowrap;
+    bottom:max(5.5cqh,env(safe-area-inset-bottom,0px),var(--bottom-padding,0px));
+    font-weight:900;color:#fef9c3;font-size:14.5px;letter-spacing:.07em;
+    background:rgba(4,16,58,.55);border:1.5px solid rgba(255,255,255,.4);border-radius:999px;
+    padding:9px 20px;text-shadow:1px 1px 0 #000;
+    animation:cineFade .5s ease .45s both,blink 1.15s steps(2,start) 1.2s infinite}
   @keyframes cineFade{from{opacity:0;transform:translateY(18px)}to{opacity:1;transform:translateY(0)}}
+  .cine-skip{animation-name:cineSkipIn,blink}
+  @keyframes cineSkipIn{from{opacity:0;transform:translateX(-50%) translateY(14px)}
+    to{opacity:1;transform:translateX(-50%) translateY(0)}}
   /* ---------- MAPA DO MUNDO ---------- */
   #mapScreen{background:linear-gradient(180deg,#04103ad9,#020b26e8);justify-content:flex-start;gap:8px;z-index:12}
   #mapScreen h2{font-family:Bungee,cursive;margin:2px 0 0;font-size:clamp(24px,7cqw,42px);text-shadow:3px 3px 0 #04103a}
@@ -715,19 +770,17 @@
     #startBtn{min-height:56px;margin-top:0}
     .menu-tile{min-height:54px}
   }
-  /* abertura em RETRATO: personagens grandes no centro, irmãs
-     voando atrás/acima do Bernardo, título em cima, toque embaixo */
+  /* abertura em RETRATO: título no topo, gêmeas voando atrás,
+     Bernardo grande correndo no centro-baixo, toque embaixo */
   @media (orientation:portrait) and (max-width:820px){
-    #introScreen{padding-top:max(8.5cqh,env(safe-area-inset-top,0px))}
+    #introScreen{padding-top:max(9cqh,env(safe-area-inset-top,0px))}
     .cine-logo{font-size:clamp(42px,13.6cqw,66px)}
     .cine-sub{font-size:clamp(12px,4cqw,19px)}
-    .cine-runner{bottom:24.5cqh;height:min(262px,31.5cqh)}
-    .cine-sister.manu{bottom:39cqh;--fly-x:-2cqw}
-    .cine-sister.elena{bottom:49.5cqh;--fly-x:15cqw}
-    .cine-sister img{height:min(140px,16.5cqh)}
-    .cine-sister.elena img{height:min(126px,15cqh)}
+    .cine-runner{bottom:19cqh;height:min(300px,33cqh)}
+    .cine-sister.manu{left:1cqw;bottom:38.5cqh;height:min(146px,16.5cqh)}
+    .cine-sister.elena{left:21cqw;bottom:48.5cqh;height:min(130px,14.5cqh)}
   }
-  @media (prefers-reduced-motion:reduce){h1.logo,h1.logo span,.logo-spark,#startBtn,.victory-sprite,#victoryScreen .rays,.rain-ring,.victory-name span,.cine-logo span,.cine-runner,.cine-sister,.map-sister,.credits-roll,.clear-panel>*,.clear-hero .win-sprite,.clear-sister,.clear-stars span,.confetti-bit{animation:none}}
+  @media (prefers-reduced-motion:reduce){h1.logo,h1.logo span,.logo-spark,#startBtn,.victory-sprite,#victoryScreen .rays,.rain-ring,.victory-name span,.cine-logo span,.cine-runner,.cine-sister,.cine-bob,.cine-float,.cine-streak,.cine-dust,.cine-shadow,#introScreen::before,.map-sister,.credits-roll,.clear-panel>*,.clear-hero .win-sprite,.clear-sister,.clear-stars span,.confetti-bit{animation:none}}
 </style>
 </head>
 <body>
@@ -772,7 +825,7 @@
       <button class="chip-btn" id="installBtn" hidden>📲 Instalar o jogo</button>
     </div>
     <button class="dev-credit" id="devCreditBtn" aria-haspopup="dialog">Desenvolvido por Rafael Gimenes Tejeda</button>
-    <span aria-hidden="true" style="position:absolute;right:10px;bottom:8px;font-size:10px;font-weight:800;color:#ffffff59;pointer-events:none">v37</span>
+    <span aria-hidden="true" style="position:absolute;right:10px;bottom:8px;font-size:10px;font-weight:800;color:#ffffff59;pointer-events:none">v38</span>
   </div>
 
   <!-- MODAL DO DESENVOLVEDOR: abre pelo crédito da tela inicial -->
@@ -801,9 +854,9 @@
     <div class="clear-rain" id="clearRain" aria-hidden="true"></div>
     <div class="panel clear-panel">
       <div class="clear-hero">
-        <img class="clear-sister manu" id="clearManu" src="assets/manu-voando-1.webp?v=6" alt="">
+        <img class="clear-sister manu" id="clearManu" src="assets/manu-voando-1.webp" alt="">
         <img class="win-sprite" src="assets/sprite-comemorando.webp" alt="Bernardo comemorando com a argola">
-        <img class="clear-sister elena" id="clearElena" src="assets/elena-voando-1.webp?v=6" alt="">
+        <img class="clear-sister elena" id="clearElena" src="assets/elena-voando-1.webp" alt="">
       </div>
       <div class="clear-stars" id="clearStars" aria-label="Avaliação da fase"><span>★</span><span>★</span><span>★</span></div>
       <h2 id="clearTitle">FASE COMPLETA!</h2>
@@ -873,13 +926,19 @@
   </div>
 
 
-  <!-- ABERTURA CINEMATOGRÁFICA: argolas voando, Bernardo correndo, nome com impacto -->
+  <!-- ABERTURA CINEMATOGRÁFICA: Bernardo correndo quadro a quadro,
+       gêmeas voando atrás, nome entrando com impacto. Os quadros são
+       empilhados pelo JS já pré-decodificados (nada de trocar src). -->
   <div class="overlay" id="introScreen" hidden role="button" aria-label="Abertura do jogo. Toque para pular.">
-    <div class="cine-rings" id="cineRings"></div>
-    <div class="cine-sister elena" id="cineSister2" aria-hidden="true"><img id="cineElena" src="assets/elena-voando-1.webp?v=6" alt=""></div>
-    <div class="cine-sister manu" id="cineSister1" aria-hidden="true"><img id="cineManu" src="assets/manu-voando-1.webp?v=6" alt=""></div>
-    <img class="cine-runner" id="cineRunner" src="assets/corrida-1.webp?v=36" alt="Bernardo correndo">
-    <div class="cine-logo" aria-label="BERNARDO"><span>B</span><span>E</span><span>R</span><span>N</span><span>A</span><span>R</span><span>D</span><span>O</span></div>
+    <div class="cine-rings" id="cineRings" aria-hidden="true"></div>
+    <div class="cine-sister elena" aria-hidden="true"><div class="cine-float"><div class="cine-stack" id="cineElenaStack"></div></div></div>
+    <div class="cine-sister manu" aria-hidden="true"><div class="cine-float"><div class="cine-stack" id="cineManuStack"></div></div></div>
+    <div class="cine-runner" id="cineRunner" aria-hidden="true">
+      <div class="cine-shadow"></div>
+      <span class="cine-dust d1"></span><span class="cine-dust d2"></span><span class="cine-dust d3"></span>
+      <div class="cine-bob"><div class="cine-stack" id="cineRunnerStack"></div></div>
+    </div>
+    <div class="cine-logo" aria-label="BERNARDO"><span>B</span><span>E</span><span>R</span><span>N</span><span>A</span><span>R</span><span>D</span><span>O</span><i class="cine-spark s1" aria-hidden="true">✦</i><i class="cine-spark s2" aria-hidden="true">✦</i><i class="cine-spark s3" aria-hidden="true">✦</i></div>
     <div class="cine-sub">★ UMA AVENTURA DE VELOCIDADE ★</div>
     <div class="cine-skip">TOQUE PARA PULAR ▶</div>
   </div>
@@ -923,7 +982,7 @@
       <div class="credits-cap">O herói mais rápido do mundo</div>
       <div class="credits-role">ESTRELA</div>
       <div class="credits-name">BERNARDO</div>
-      <img class="credits-photo" data-src="assets/corrida-4.webp?v=36" alt="Bernardo correndo">
+      <img class="credits-photo" data-src="assets/corrida-4.webp" alt="Bernardo correndo">
       <div class="credits-cap">Correndo atrás das argolas douradas</div>
       <div class="credits-role">COMPANHEIRAS DE AVENTURA</div>
       <div class="credits-name">MANU 💗 E ELENA 💜</div>
@@ -935,7 +994,7 @@
       <div class="credits-cap">Sete esmeraldas, um Super Bernardo</div>
       <div class="credits-role">ARGOLAS</div>
       <div class="credits-name">100% DOURADAS ◯</div>
-      <img class="credits-photo" data-src="assets/cenario-11-festa-de-aniversario.webp?v=10" alt="Cenário pintado da Festa de Aniversário" style="object-fit:cover;padding:0">
+      <img class="credits-photo" data-src="assets/cenario-11-festa-de-aniversario.webp" alt="Cenário pintado da Festa de Aniversário" style="object-fit:cover;padding:0">
       <div class="credits-cap">Do quarto do Bernardo ao Baile da terceira idade: 13 lugares do dia a dia dele</div>
       <div class="credits-role">FEITO COM AMOR</div>
       <div class="credits-name">PARA O BERNARDO ❤️</div>
@@ -996,43 +1055,43 @@ var VIEW_W = 960, VIEW_H = 540, GROUND_Y = 452;
    pintado próprio em retrato, paleta de chão, música e animações
    vivas do lugar (motif/ambient) em parallax com profundidade. */
 var ZONES = [
-  { name:'QUARTO DO BERNARDO', group:'🏠 EM CASA', desc:'Cama, brinquedos e o foguete', img:'assets/cenario-01-quarto-do-bernardo.webp?v=10',
+  { name:'QUARTO DO BERNARDO', group:'🏠 EM CASA', desc:'Cama, brinquedos e o foguete', img:'assets/cenario-01-quarto-do-bernardo.webp',
     top:'#38bdf8', topDark:'#0369a1', a:'#1d4ed8', b:'#172554', root:261.63, skyTop:'#123a8f', skyBot:'#38bdf8',
     tempo:0.150, wave:'square', far:'#1e3a8a', mid:'#155e75', fore:'#0b2a6b', motif:'quarto', ambient:'mote' },
-  { name:'QUARTO DA MANU E DA ELENA', group:'🏠 EM CASA', desc:'Rosa e lilás, ursinhos e casinha', img:'assets/cenario-02-quarto-manu-elena.webp?v=10',
+  { name:'QUARTO DA MANU E DA ELENA', group:'🏠 EM CASA', desc:'Rosa e lilás, ursinhos e casinha', img:'assets/cenario-02-quarto-manu-elena.webp',
     top:'#f9a8d4', topDark:'#db2777', a:'#fbcfe8', b:'#c084fc', root:293.66, skyTop:'#831843', skyBot:'#f9a8d4',
     tempo:0.165, wave:'triangle', far:'#9d4edd', mid:'#db2777', fore:'#701a45', motif:'gemeas', ambient:'heart' },
-  { name:'SALA E COZINHA', group:'🏠 EM CASA', desc:'Sofá, TV e cheirinho de comida', img:'assets/cenario-03-sala-e-cozinha.webp?v=10',
+  { name:'SALA E COZINHA', group:'🏠 EM CASA', desc:'Sofá, TV e cheirinho de comida', img:'assets/cenario-03-sala-e-cozinha.webp',
     top:'#fbbf24', topDark:'#b45309', a:'#b45309', b:'#78350f', root:246.94, skyTop:'#7c2d12', skyBot:'#fde68a',
     tempo:0.155, wave:'square', far:'#92400e', mid:'#0f766e', fore:'#451a03', motif:'casa', ambient:'mote' },
-  { name:'QUINTAL', group:'🏠 EM CASA', desc:'Árvore, balanço e bola no gramado', img:'assets/cenario-04-quintal.webp?v=10',
+  { name:'QUINTAL', group:'🏠 EM CASA', desc:'Árvore, balanço e bola no gramado', img:'assets/cenario-04-quintal.webp',
     top:'#22c55e', topDark:'#15803d', a:'#a16207', b:'#713f12', root:261.63, skyTop:'#0ea5e9', skyBot:'#bae6fd',
     tempo:0.145, wave:'square', far:'#2563eb', mid:'#15803d', fore:'#14532d', motif:'quintal', ambient:'leaf' },
-  { name:'RUA DO BAIRRO', group:'🌳 PELO BAIRRO', desc:'Casinhas coloridas e a bicicleta', img:'assets/cenario-05-rua-do-bairro.webp?v=10',
+  { name:'RUA DO BAIRRO', group:'🌳 PELO BAIRRO', desc:'Casinhas coloridas e a bicicleta', img:'assets/cenario-05-rua-do-bairro.webp',
     top:'#cbd5e1', topDark:'#64748b', a:'#64748b', b:'#334155', root:277.18, skyTop:'#0284c7', skyBot:'#fef3c7',
     tempo:0.140, wave:'square', far:'#0369a1', mid:'#b45309', fore:'#1e293b', motif:'rua', ambient:'petal' },
-  { name:'PARQUINHO', group:'🌳 PELO BAIRRO', desc:'Escorregador, balanço e gangorra', img:'assets/cenario-06-parquinho.webp?v=10',
+  { name:'PARQUINHO', group:'🌳 PELO BAIRRO', desc:'Escorregador, balanço e gangorra', img:'assets/cenario-06-parquinho.webp',
     top:'#f472b6', topDark:'#be185d', a:'#38bdf8', b:'#f59e0b', root:311.13, skyTop:'#0ea5e9', skyBot:'#e0f2fe',
     tempo:0.135, wave:'square', far:'#0284c7', mid:'#16a34a', fore:'#14532d', motif:'parque', ambient:'spark' },
-  { name:'ESCOLINHA', group:'🌳 PELO BAIRRO', desc:'Mesinhas, mochilas e bandeirinhas', img:'assets/cenario-07-escolinha.webp?v=10',
+  { name:'ESCOLINHA', group:'🌳 PELO BAIRRO', desc:'Mesinhas, mochilas e bandeirinhas', img:'assets/cenario-07-escolinha.webp',
     top:'#fbbf24', topDark:'#d97706', a:'#d97706', b:'#92400e', root:293.66, skyTop:'#92400e', skyBot:'#fef3c7',
     tempo:0.150, wave:'triangle', far:'#b45309', mid:'#15803d', fore:'#451a03', motif:'escola', ambient:'confetti' },
-  { name:'CASA DA VOVÓ', group:'🌳 PELO BAIRRO', desc:'Cadeira de balanço e bolo da vovó', img:'assets/cenario-08-casa-da-vovo.webp?v=10',
+  { name:'CASA DA VOVÓ', group:'🌳 PELO BAIRRO', desc:'Cadeira de balanço e bolo da vovó', img:'assets/cenario-08-casa-da-vovo.webp',
     top:'#fb923c', topDark:'#c2410c', a:'#9a3412', b:'#7c2d12', root:233.08, skyTop:'#7c2d12', skyBot:'#fed7aa',
     tempo:0.170, wave:'triangle', far:'#9a3412', mid:'#65a30d', fore:'#431407', motif:'vovo', ambient:'mote' },
-  { name:'CHÁCARA', group:'🧺 PASSEIOS', desc:'Pôr do sol, cavalo e galinhas', img:'assets/cenario-09-chacara.webp?v=10',
+  { name:'CHÁCARA', group:'🧺 PASSEIOS', desc:'Pôr do sol, cavalo e galinhas', img:'assets/cenario-09-chacara.webp',
     top:'#4ade80', topDark:'#16a34a', a:'#92400e', b:'#451a03', root:246.94, skyTop:'#7c2d12', skyBot:'#fb923c',
     tempo:0.160, wave:'triangle', far:'#9a3412', mid:'#3f6212', fore:'#1a2e05', motif:'chacara', ambient:'leaf', sun:'#fb923c' },
-  { name:'PRAIA', group:'🧺 PASSEIOS', desc:'Areia, mar turquesa e castelinho', img:'assets/cenario-10-praia.webp?v=10',
+  { name:'PRAIA', group:'🧺 PASSEIOS', desc:'Areia, mar turquesa e castelinho', img:'assets/cenario-10-praia.webp',
     top:'#fde68a', topDark:'#f59e0b', a:'#fbbf24', b:'#d97706', root:293.66, skyTop:'#0284c7', skyBot:'#fef3c7',
     tempo:0.145, wave:'square', far:'#0ea5e9', mid:'#059669', fore:'#065f46', motif:'praia', ambient:'spark', sea:true },
-  { name:'FESTA DE ANIVERSÁRIO', group:'🎉 FESTAS', desc:'Bolo, balões e confete no ar', img:'assets/cenario-11-festa-de-aniversario.webp?v=10',
+  { name:'FESTA DE ANIVERSÁRIO', group:'🎉 FESTAS', desc:'Bolo, balões e confete no ar', img:'assets/cenario-11-festa-de-aniversario.webp',
     top:'#f472b6', topDark:'#be185d', a:'#7c3aed', b:'#db2777', root:329.63, skyTop:'#701a45', skyBot:'#f9a8d4',
     tempo:0.135, wave:'square', far:'#86198f', mid:'#db2777', fore:'#500724', motif:'festa', ambient:'confetti' },
-  { name:'NOITE DE BINGO', group:'🎉 FESTAS', desc:'Globo girando e cartela na mão', img:'assets/cenario-12-noite-de-bingo.webp?v=10',
+  { name:'NOITE DE BINGO', group:'🎉 FESTAS', desc:'Globo girando e cartela na mão', img:'assets/cenario-12-noite-de-bingo.webp',
     top:'#facc15', topDark:'#d97706', a:'#7c3aed', b:'#4c1d95', root:293.66, skyTop:'#1e1b4b', skyBot:'#7c3aed',
     tempo:0.150, wave:'triangle', far:'#312e81', mid:'#581c87', fore:'#3b0764', motif:'bingo', ambient:'spark', bingo:true },
-  { name:'NOITE DE BAILE', group:'🎉 FESTAS', desc:'Baile da terceira idade e o chefão!', img:'assets/cenario-13-noite-de-baile.webp?v=10',
+  { name:'NOITE DE BAILE', group:'🎉 FESTAS', desc:'Baile da terceira idade e o chefão!', img:'assets/cenario-13-noite-de-baile.webp',
     top:'#f59e0b', topDark:'#b45309', a:'#92400e', b:'#451a03', root:220.00, skyTop:'#2a0a2e', skyBot:'#7c2d4e',
     tempo:0.165, wave:'sawtooth', far:'#4a1030', mid:'#7f1d3a', fore:'#1c0716', motif:'baile', ambient:'star', baile:true }
 ];
@@ -5791,15 +5850,28 @@ function draw(){
       var mAsp = (mImg.naturalWidth || mImg.width) / (mImg.naturalHeight || mImg.height);
       var mW = Math.max(VIEW_W, VIEW_H * mAsp), mH = mW / mAsp;
       if (mH < VIEW_H){ mH = VIEW_H; mW = mH * mAsp; }
-      var mPan = (Math.sin(globalT * 0.07) * 0.5 + 0.5) * Math.max(0, mW - VIEW_W);
+      /* na abertura o cenário passeia de verdade (ele está correndo);
+         nos menus, vai-e-vem bem devagar */
+      var mSlack = Math.max(0, mW - VIEW_W);
+      var mPan = state === 'introCine'
+        ? (Math.sin(globalT * 0.42 - 1.2) * 0.5 + 0.5) * mSlack
+        : (Math.sin(globalT * 0.07) * 0.5 + 0.5) * mSlack;
       ctx.drawImage(mImg, -mPan, (VIEW_H - mH) / 2, mW, mH);
     } else {
       ctx.fillStyle = zone.skyTop; ctx.fillRect(0, 0, VIEW_W, VIEW_H);
     }
     var mShade = ctx.createLinearGradient(0, 0, 0, VIEW_H);
-    mShade.addColorStop(0, 'rgba(2,11,38,.18)');
-    mShade.addColorStop(0.55, 'rgba(2,11,38,.05)');
-    mShade.addColorStop(1, 'rgba(2,11,38,.42)');
+    if (state === 'introCine'){
+      /* abertura clara e com vida: só um véu leve no topo e no rodapé
+         para o título e o "toque para pular" lerem bem */
+      mShade.addColorStop(0, 'rgba(2,11,38,.14)');
+      mShade.addColorStop(0.5, 'rgba(2,11,38,0)');
+      mShade.addColorStop(1, 'rgba(2,11,38,.20)');
+    } else {
+      mShade.addColorStop(0, 'rgba(2,11,38,.18)');
+      mShade.addColorStop(0.55, 'rgba(2,11,38,.05)');
+      mShade.addColorStop(1, 'rgba(2,11,38,.42)');
+    }
     ctx.fillStyle = mShade; ctx.fillRect(0, 0, VIEW_W, VIEW_H);
     drawAmbient(zone);
     if (fadeT > 0.01){
@@ -6984,7 +7056,7 @@ function frame(ts){
   }
 }
 var perfFrames = 0, perfTime = 0, perfWorst = 0;
-window.__bernardoPerf = { version:'v37', fps:0, worstMs:0, quality:quality };
+window.__bernardoPerf = { version:'v38', fps:0, worstMs:0, quality:quality };
 function frameBody(ts){
   if (!lastTs) lastTs = ts;
   var rawMs = ts - lastTs;
@@ -7643,8 +7715,8 @@ function dressedSprites(id){
 var CLASSIC_POSE = {
   parado:'assets/sprite-parado.webp', pulando:'assets/sprite-pulando.webp',
   comemorando:'assets/sprite-comemorando.webp', agachado:'assets/giro-8.webp',
-  'corrida-1':'assets/corrida-1.webp?v=36', 'corrida-2':'assets/corrida-2.webp?v=36',
-  'corrida-3':'assets/corrida-3.webp?v=36', 'corrida-4':'assets/corrida-4.webp?v=36',
+  'corrida-1':'assets/corrida-1.webp', 'corrida-2':'assets/corrida-2.webp',
+  'corrida-3':'assets/corrida-3.webp', 'corrida-4':'assets/corrida-4.webp',
   'giro-1':'assets/giro-1.webp'
 };
 function outfitPoseSrc(id, pose){
@@ -7670,7 +7742,6 @@ function refreshOutfitAppearances(){
     setImg(el, el.id === 'endSprite' ? 'parado' : 'comemorando');
   });
   document.querySelectorAll('.victory-sprite').forEach(function(el){ setImg(el, 'comemorando'); });
-  setImg($('cineRunner'), 'corrida-1');
   var boy = $('mapBoy'); if (boy) setImg(boy, 'corrida-1');
   /* créditos: troca as fotos do Bernardo pela roupinha equipada */
   var creditPoses = ['comemorando', 'corrida-2', 'giro-1', 'pulando', null, 'parado'];
@@ -8787,36 +8858,89 @@ function mapGoTo(i){
 }
 
 /* ---------- abertura cinematográfica ---------- */
-var introTimer = null, introFrameTimer = null;
-function startIntro(){
-  /* abertura limpa: nenhuma argola decorativa — só cenário, personagens e o nome */
-  $('cineRings').innerHTML = '';
-  /* letras do nome entrando com impacto, uma a uma */
-  document.querySelectorAll('.cine-logo span').forEach(function(sp, li){
-    sp.style.animationDelay = (0.55 + li * 0.13) + 's';
+/* Quadros EMPILHADOS e pré-decodificados: a animação só troca a classe
+   .on entre <img> já prontos, no ritmo do relógio (rAF). Trocar o src
+   de um único <img> a cada quadro — e a 5 fps na roupinha — era o que
+   fazia ele deslizar em pose fixa e as letras entrarem travadas. */
+var introTimer = null, introRaf = 0;
+function cineStack(el, srcs){
+  if (!el) return [];
+  el.innerHTML = '';
+  return srcs.map(function(src, k){
+    var im = document.createElement('img');
+    im.src = src; im.alt = ''; im.decoding = 'async';
+    if (k === 0) im.className = 'on';
+    el.appendChild(im);
+    if (im.decode){ try { var dp = im.decode(); if (dp && dp.catch) dp.catch(function(){}); } catch(e){} }
+    return im;
   });
-  /* quadro a quadro: corrida do Bernardo + rabinho das gêmeas girando */
-  var frame = 1, tick = 0;
-  clearInterval(introFrameTimer);
-  introFrameTimer = setInterval(function(){
-    tick++;
-    var sf = tick % 6 + 1;
-    var mi = $('cineManu'), ei = $('cineElena');
-    if (mi) mi.src = 'assets/manu-voando-' + sf + '.webp?v=6';
-    if (ei) ei.src = 'assets/elena-voando-' + ((sf + 2) % 6 + 1) + '.webp?v=6';
-    if (tick % (DRESSED[outfit] ? 4 : 2) === 0){
-      frame = frame % (DRESSED[outfit] ? 4 : 8) + 1;
-      var el = $('cineRunner');
-      if (el) el.src = outfitPoseSrc(outfit, 'corrida-' + frame);
+}
+function startIntro(){
+  /* linhas de velocidade atrás dele */
+  var rings = $('cineRings'); rings.innerHTML = '';
+  [[30,150,.85],[42,210,.7],[55,120,.95],[63,240,.62],[72,170,.8],[82,130,.9]].forEach(function(s){
+    var sp = document.createElement('span');
+    sp.className = 'cine-streak';
+    sp.style.top = s[0] + 'cqh'; sp.style.width = s[1] + 'px';
+    sp.style.animationDuration = s[2] + 's';
+    sp.style.animationDelay = (-Math.random() * s[2]) + 's';
+    rings.appendChild(sp);
+  });
+  /* letras do nome caindo com impacto, uma a uma, depois que ele entra */
+  document.querySelectorAll('.cine-logo span').forEach(function(sp, li){
+    sp.style.animationDelay = (0.85 + li * 0.085) + 's';
+  });
+  /* pilhas de quadros: corrida na roupinha equipada + voo das gêmeas */
+  var runCount = DRESSED[outfit] ? 4 : 8, runSrcs = [];
+  for (var f = 1; f <= runCount; f++)
+    runSrcs.push(DRESSED[outfit] ? outfitPoseSrc(outfit, 'corrida-' + f)
+                                 : 'assets/corrida-' + f + '.webp?v=36');
+  var runFrames = cineStack($('cineRunnerStack'), runSrcs);
+  var manuFrames = cineStack($('cineManuStack'),
+    [1,2,3,4,5,6].map(function(k){ return 'assets/manu-voando-' + k + '.webp?v=6'; }));
+  var elenaFrames = cineStack($('cineElenaStack'),
+    [1,2,3,4,5,6].map(function(k){ return 'assets/elena-voando-' + k + '.webp?v=6'; }));
+  function showFrame(frames, idx){
+    for (var k = 0; k < frames.length; k++)
+      if ((k === idx) !== frames[k].classList.contains('on'))
+        frames[k].classList.toggle('on', k === idx);
+  }
+  /* relógio da animação: Bernardo a ~13 fps (passada viva em qualquer
+     roupinha), rabinho das gêmeas a 12 fps, desencontradas */
+  var t0 = performance.now(), lastRun = -1, lastSis = -1;
+  cancelAnimationFrame(introRaf);
+  (function cineTick(now){
+    if (state !== 'introCine') return;
+    var el = (now - t0) / 1000;
+    var ri = Math.floor(el * 13) % runFrames.length;
+    if (ri !== lastRun){ lastRun = ri; showFrame(runFrames, ri); }
+    var si = Math.floor(el * 12) % 6;
+    if (si !== lastSis){
+      lastSis = si;
+      showFrame(manuFrames, si);
+      showFrame(elenaFrames, (si + 3) % 6);
     }
-  }, 50);
+    introRaf = requestAnimationFrame(cineTick);
+  })(t0);
+  /* música da abertura: tenta liberar o áudio já na entrada (no PWA
+     instalado o navegador costuma permitir); se estiver suspenso, o
+     tema começa no toque que pula — sem notas atrasadas em fila */
+  try {
+    var ac = audio();
+    if (ac && ac.state === 'running' && soundOn){
+      [523.25, 659.25, 783.99, 1046.5].forEach(function(fr, k){
+        tone(fr, 0.34, 'triangle', 0.055, null, 0.85 + k * 0.17);
+      });
+      whoosh(0.9, 500, 2400, 0.028);
+    }
+  } catch(e){}
   clearTimeout(introTimer);
-  introTimer = setTimeout(skipIntro, 4600);
+  introTimer = setTimeout(skipIntro, 5400);
 }
 function skipIntro(){
   if (state !== 'introCine') return;
   clearTimeout(introTimer);
-  clearInterval(introFrameTimer);
+  cancelAnimationFrame(introRaf);
   setState('title');
 }
 
@@ -8853,8 +8977,9 @@ bindMenuTap('achBackBtn', function(){ setState('title'); });
 bindMenuTap('wardrobeBackBtn', function(){ setState('title'); });
 bindMenuTap('creditsBackBtn', function(){ setState('title'); });
 bindMenuTap('victoryCreditsBtn', function(){ audio(); openCredits(); });
-/* toque em qualquer lugar pula a abertura (e libera o áudio) */
-$('introScreen').addEventListener('pointerup', function(e){
+/* toque em qualquer lugar pula a abertura na hora (e libera o áudio,
+   o tema do menu entra junto) */
+$('introScreen').addEventListener('pointerdown', function(e){
   e.preventDefault();
   audio();
   skipIntro();
