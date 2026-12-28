@@ -772,7 +772,7 @@
       <button class="chip-btn" id="installBtn" hidden>📲 Instalar o jogo</button>
     </div>
     <button class="dev-credit" id="devCreditBtn" aria-haspopup="dialog">Desenvolvido por Rafael Gimenes Tejeda</button>
-    <span aria-hidden="true" style="position:absolute;right:10px;bottom:8px;font-size:10px;font-weight:800;color:#ffffff59;pointer-events:none">v36</span>
+    <span aria-hidden="true" style="position:absolute;right:10px;bottom:8px;font-size:10px;font-weight:800;color:#ffffff59;pointer-events:none">v37</span>
   </div>
 
   <!-- MODAL DO DESENVOLVEDOR: abre pelo crédito da tela inicial -->
@@ -4848,174 +4848,636 @@ function drawForeground(zone){
   }
   ctx.restore();
 }
-/* ---------- CHÃO PRÉ-PINTADO ----------
-   O chão plano (terra em camadas, grãos, pedrinhas, raízes, luz
-   salpicada, gramado / areia / asfalto / piso xadrez) é pintado uma
-   vez num ladrilho largo e repetido por fatias conforme a câmera
-   anda. Mesmo visual premium, sem repintar centenas de grãos,
-   degradês e lâminas a cada quadro — era o maior custo da fase. */
-var groundTileCache = { key:'', canvas:null, w:0, h:0, top:14, ss:2 };
-function groundTile(zone){
-  var bodyH = Math.ceil(VIEW_H - GROUND_Y) + 70;
-  var key = zone.motif + '|' + stageIdx + '|' + bodyH + '|' + GROUND_Y;
-  if (groundTileCache.key === key) return groundTileCache;
-  var SS = 2, cell = 46, cols = 24, tw = cell * cols, top = 14, th = bodyH + top;
-  var c = document.createElement('canvas'); c.width = tw * SS; c.height = th * SS;
+/* ---------- CHÃO DO LUGAR ----------
+   O piso plano é a continuação do cenário pintado: superfície no
+   material de cada ambiente (tábua quente do quarto, carpete rosa
+   das gêmeas, lajota da sala, gramado, calçada, borracha do
+   parquinho, areia, parquet do baile) e frente que esmaece para
+   dentro da cena, sem bloco cortando o desenho. A rampa é um
+   objeto apoiado nesse piso — rampa de madeira do quarto,
+   montinho de grama, duna, rampa de calçada, tablado — com
+   superfície contínua (nada de coluna em degrau), frente
+   texturizada, arremate, sombra de contato e parede de descida
+   acabada no topo. A física não muda: o topo pisável continua
+   exatamente em groundAt(). */
+function terrainMat(m){
+  var mats = {
+    quarto:{ kind:'wood',   top:['#d8a05e','#bd813f','#96602a'], front:['#a4713d','#855a2e','#5d3d1e'], edge:'#6e4525', seam:'rgba(84,50,20,.55)', hi:'rgba(255,238,205,.75)', accent:'#f4c57c' },
+    gemeas:{ kind:'carpet', top:['#f8d2de','#f0b3c6','#dd93ad'], front:['#e8afc1','#d18aa4','#a4657f'], edge:'#b87890', seam:'rgba(150,84,112,.5)', hi:'rgba(255,244,248,.8)', accent:'#ffffff' },
+    casa:  { kind:'tile',   top:['#e09a68','#c97c4b','#a35d33'], front:['#a4713d','#855a2e','#5d3d1e'], edge:'#7c5228', seam:'rgba(110,62,30,.55)', hi:'rgba(255,240,214,.7)', accent:'#2f7d74' },
+    quintal:{ kind:'grass', top:['#82dc57','#55b83c','#33852c'], front:['#7c5228','#5d3a20','#3a2410'], edge:'#2f7d2b', seam:'rgba(32,92,32,.55)', hi:'rgba(224,255,190,.8)', accent:'#f472b6' },
+    rua:   { kind:'street', top:['#e8edf0','#c9d2d8','#9aa7b1'], front:['#93a2ad','#6b7c8a','#435364'], edge:'#eef3f6', seam:'rgba(63,78,94,.55)', hi:'rgba(255,255,255,.85)', accent:'#facc15' },
+    parque:{ kind:'rubber', top:['#45c2e0','#279cc9','#1a739e'], front:['#287fbc','#1c6396','#0e456e'], edge:'#155e8c', seam:'rgba(10,54,86,.55)', hi:'rgba(224,248,255,.8)', accent:'#fb923c' },
+    escola:{ kind:'wood',   top:['#e6c088','#cfa365','#ab7f45'], front:['#c49a62','#a37c49','#70522c'], edge:'#8f6c3e', seam:'rgba(110,78,40,.5)', hi:'rgba(255,246,220,.8)', accent:'#14b8a6' },
+    vovo:  { kind:'tile',   top:['#e8c69c','#d0a876','#ad8452'], front:['#a4713d','#855a2e','#55371a'], edge:'#7c5228', seam:'rgba(110,74,38,.5)', hi:'rgba(255,244,220,.75)', accent:'#b45309' },
+    chacara:{ kind:'dirt',  top:['#b98a52','#9a6f3e','#77522c'], front:['#77522c','#5a3d20','#36220f'], edge:'#5d8f3a', seam:'rgba(70,45,20,.55)', hi:'rgba(255,238,200,.7)', accent:'#84cc16' },
+    praia: { kind:'sand',   top:['#fce49c','#f5d276','#e6b356'], front:['#f0c87e','#dfae5c','#ba8338'], edge:'#e9bd68', seam:'rgba(170,116,44,.45)', hi:'rgba(255,252,230,.9)', accent:'#ffffff' },
+    festa: { kind:'wood',   top:['#d29a52','#b57a38','#8a5a26'], front:['#96652f','#764c22','#4c2f14'], edge:'#6e4525', seam:'rgba(84,50,20,.55)', hi:'rgba(255,240,210,.8)', accent:'#f472b6' },
+    bingo: { kind:'carpet', top:['#8668dc','#6547b0','#49317e'], front:['#5a3f99','#432c76','#28184e'], edge:'#3b256e', seam:'rgba(34,20,74,.6)', hi:'rgba(238,230,255,.8)', accent:'#facc15' },
+    baile: { kind:'wood',   top:['#dda354','#c08738','#976226'], front:['#a87430','#855720','#553610'], edge:'#7a5216', seam:'rgba(92,58,18,.55)', hi:'rgba(255,244,205,.85)', accent:'#f9a8d4' }
+  };
+  return mats[m] || mats.quarto;
+}
+var terrainTexCache = {};
+function terrainTexture(zone, ramp){
+  var m = zone.motif, mat = terrainMat(m);
+  var bodyH = ramp ? 230 : Math.ceil(VIEW_H - GROUND_Y) + 80;
+  var key = m + '|' + stageIdx + '|' + (ramp ? 'r' : 'f') + '|' + bodyH + '|' + GROUND_Y;
+  if (terrainTexCache[key]) return terrainTexCache[key];
+  var SS = 1.5, tw = 1104, th = bodyH;
+  var c = document.createElement('canvas');
+  c.width = Math.round(tw * SS); c.height = Math.round(th * SS);
   var g = c.getContext('2d'); g.scale(SS, SS);
-  var m = zone.motif, grass = (m === 'quintal' || m === 'chacara');
-  if (OUTDOOR[m]){
-    var soil = g.createLinearGradient(0, top, 0, top + Math.max(120, bodyH));
-    if (grass){
-      soil.addColorStop(0, '#4a2f18'); soil.addColorStop(0.22, '#6b4423');
-      soil.addColorStop(0.55, '#7c4a21'); soil.addColorStop(1, '#40260f');
-    } else if (m === 'praia'){
-      soil.addColorStop(0, '#fcd34d'); soil.addColorStop(0.35, '#f59e0b');
-      soil.addColorStop(1, '#b45309');
-    } else if (m === 'rua'){
-      soil.addColorStop(0, '#64748b'); soil.addColorStop(0.3, '#475569');
-      soil.addColorStop(1, '#1e293b');
-    } else {
-      soil.addColorStop(0, '#0284c7'); soil.addColorStop(0.5, '#0369a1');
-      soil.addColorStop(1, '#0c4a6e');
-    }
-    g.fillStyle = soil; g.fillRect(0, top, tw, bodyH);
-    for (var col = 0; col < cols; col++){
-      var sx2 = col * cell, colIdx = col + stageIdx * cols;
-      for (var gr = 0; gr < 9; gr++){
-        var gh = hash01(colIdx * 31.7 + gr * 17.3 + stageIdx * 101);
-        var gh2 = hash01(colIdx * 13.1 + gr * 29.7 + stageIdx * 57);
-        var gxp = sx2 + gh * cell, gyp = top + 16 + gh2 * Math.min(bodyH - 24, 230);
-        if (grass){
-          if (gr % 3 === 0){
-            g.fillStyle = gr % 2 ? '#a8a29e' : '#d6d3d1';
-            g.beginPath(); g.ellipse(gxp, gyp, 3.6, 2.5, gh, 0, Math.PI * 2); g.fill();
-            g.fillStyle = 'rgba(255,255,255,.55)';
-            g.beginPath(); g.ellipse(gxp - 1, gyp - 1, 1.6, 1, gh, 0, Math.PI * 2); g.fill();
-          } else {
-            g.fillStyle = gr % 2 ? 'rgba(0,0,0,.28)' : 'rgba(253,186,116,.30)';
-            g.beginPath(); g.ellipse(gxp, gyp, 2.6, 1.7, gh * 3, 0, Math.PI * 2); g.fill();
-          }
-        } else if (m === 'praia'){
-          g.fillStyle = gr % 2 ? 'rgba(255,255,255,.5)' : 'rgba(146,64,14,.35)';
-          g.beginPath(); g.ellipse(gxp, gyp, 2.2, 1.4, gh * 3, 0, Math.PI * 2); g.fill();
-        } else if (m === 'rua'){
-          g.fillStyle = gr % 2 ? 'rgba(226,232,240,.4)' : 'rgba(0,0,0,.35)';
-          g.fillRect(gxp, gyp, 2.4, 1.8);
-        } else {
-          g.fillStyle = ['#f472b6', '#facc15', '#ffffff', '#4ade80'][gr % 4];
-          g.globalAlpha = 0.5;
-          g.beginPath(); g.ellipse(gxp, gyp, 2.4, 1.6, gh * 3, 0, Math.PI * 2); g.fill();
-          g.globalAlpha = 1;
-        }
-      }
-      if (grass && hash01(colIdx * 7.9 + stageIdx) > 0.45){
-        g.strokeStyle = 'rgba(58,32,10,.65)'; g.lineWidth = 2; g.lineCap = 'round';
-        var rxp = sx2 + 8 + hash01(colIdx * 3.3) * 30;
-        g.beginPath(); g.moveTo(rxp, top + 8);
-        g.quadraticCurveTo(rxp + 6, top + 30, rxp - 3, top + 52 + hash01(colIdx) * 26);
-        g.stroke();
-        g.lineWidth = 1.4;
-        g.beginPath(); g.moveTo(rxp + 3, top + 26);
-        g.quadraticCurveTo(rxp + 12, top + 38, rxp + 15, top + 54);
-        g.stroke();
-      }
-      if (grass && hash01(colIdx * 11.3 + stageIdx * 3) > 0.6){
-        g.fillStyle = 'rgba(254,249,195,.20)';
+  var base = g.createLinearGradient(0, 0, 0, th);
+  base.addColorStop(0, mat.front[0]); base.addColorStop(0.45, mat.front[1]);
+  base.addColorStop(1, mat.front[2]);
+  g.fillStyle = base; g.fillRect(0, 0, tw, th);
+  var seed = stageIdx * 131.7 + (ramp ? 17.3 : 3.1);
+  /* rampa da sala/vovó é objeto de madeira com tampo de lajota,
+     não uma parede de azulejo subindo no meio do cômodo */
+  var kind = (ramp && mat.kind === 'tile') ? 'wood' : mat.kind;
+  var row, col, i, hx, hy;
+  if (kind === 'wood'){
+    /* frente de madeira de verdade: tábuas largas com veio, junta
+       desencontrada, nó e parafuso de painel — nunca marrom liso */
+    var plankH = 46;
+    for (row = 0; row * plankH < th; row++){
+      var py = row * plankH;
+      g.fillStyle = row % 2 ? 'rgba(0,0,0,.08)' : 'rgba(255,240,210,.07)';
+      g.fillRect(0, py, tw, plankH);
+      for (i = 0; i < 6; i++){
+        hy = py + 6 + hash01(seed + row * 37.7 + i * 13.9) * (plankH - 12);
+        g.strokeStyle = i % 2 ? 'rgba(70,40,14,.34)' : 'rgba(255,236,200,.26)';
+        g.lineWidth = 1.5;
         g.beginPath();
-        g.ellipse(sx2 + cell / 2, top - 4, cell * 0.62, 7, 0, 0, Math.PI * 2);
-        g.fill();
+        g.moveTo(-10, hy);
+        g.bezierCurveTo(tw * 0.3, hy + (hash01(seed + i + row) - 0.5) * 7,
+                        tw * 0.7, hy + (hash01(seed + i * 3 + row) - 0.5) * 7, tw + 10, hy);
+        g.stroke();
+      }
+      if (hash01(seed + row * 19.3) > 0.45){
+        hx = 90 + hash01(seed + row * 7.9) * (tw - 180);
+        hy = py + plankH * (0.35 + hash01(seed + row * 3.3) * 0.3);
+        g.strokeStyle = 'rgba(70,40,14,.42)'; g.lineWidth = 1.6;
+        for (i = 1; i <= 3; i++){
+          g.beginPath(); g.ellipse(hx, hy, i * 4.6, i * 2.7, 0.2, 0, Math.PI * 2); g.stroke();
+        }
+        g.fillStyle = 'rgba(70,40,14,.5)';
+        g.beginPath(); g.ellipse(hx, hy, 2.6, 1.7, 0.2, 0, Math.PI * 2); g.fill();
+      }
+      g.fillStyle = 'rgba(52,30,10,.42)'; g.fillRect(0, py + plankH - 2, tw, 2);
+      g.fillStyle = 'rgba(255,240,210,.20)'; g.fillRect(0, py, tw, 1.6);
+      var jointOff = (row % 3) * 184 + hash01(seed + row * 5.1) * 70;
+      for (hx = jointOff; hx < tw; hx += 552){
+        g.fillStyle = 'rgba(52,30,10,.38)'; g.fillRect(hx, py, 2, plankH);
+        g.fillStyle = 'rgba(255,240,210,.16)'; g.fillRect(hx + 2, py, 1.4, plankH);
+        if (ramp){
+          g.fillStyle = 'rgba(40,24,8,.65)';
+          g.beginPath(); g.arc(hx + 13, py + plankH / 2, 2.6, 0, Math.PI * 2); g.fill();
+          g.fillStyle = 'rgba(255,240,210,.55)';
+          g.beginPath(); g.arc(hx + 12.2, py + plankH / 2 - 0.8, 1, 0, Math.PI * 2); g.fill();
+        }
       }
     }
-    if (grass){
-      var lawn = g.createLinearGradient(0, top - 11, 0, top + 10);
-      lawn.addColorStop(0, '#84cc16'); lawn.addColorStop(0.45, '#22c55e');
-      lawn.addColorStop(1, '#15803d');
-      g.fillStyle = lawn; g.fillRect(0, top - 10, tw, 19);
-      g.fillStyle = 'rgba(20,83,45,.55)'; g.fillRect(0, top + 9, tw, 5);
-    } else if (m === 'praia'){
-      g.fillStyle = '#fde68a'; g.fillRect(0, top - 9, tw, 15);
-      g.fillStyle = 'rgba(255,255,255,.65)'; g.fillRect(0, top - 9, tw, 3);
-      g.fillStyle = 'rgba(180,83,9,.45)'; g.fillRect(0, top + 6, tw, 5);
-    } else if (m === 'rua'){
-      g.fillStyle = '#e2e8f0'; g.fillRect(0, top - 9, tw, 13);
-      g.fillStyle = '#94a3b8'; g.fillRect(0, top + 4, tw, 7);
-      g.fillStyle = 'rgba(255,255,255,.6)'; g.fillRect(0, top - 9, tw, 2.6);
-      g.fillStyle = 'rgba(71,85,105,.7)';
-      for (var jc = 0; jc < cols; jc++) g.fillRect(jc * cell, top - 9, 2.4, 20);
-    } else {
-      g.fillStyle = zone.top; g.fillRect(0, top - 9, tw, 15);
-      g.fillStyle = zone.topDark; g.fillRect(0, top + 6, tw, 5);
-      g.fillStyle = 'rgba(255,255,255,.35)'; g.fillRect(0, top - 9, tw, 3);
+  } else if (kind === 'carpet'){
+    /* frente estofada: fibra, costura e desenho discreto do carpete */
+    for (i = 0; i < 1100; i++){
+      hx = hash01(seed + i * 7.7) * tw; hy = hash01(seed + i * 11.3 + 40) * th;
+      g.fillStyle = i % 3 ? 'rgba(255,255,255,.16)' : 'rgba(0,0,0,.18)';
+      g.fillRect(hx, hy, 3, 1.7);
     }
-  } else {
-    /* dentro de casa: piso de verdade de cada ambiente, no material
-       e na cor do cenario pintado. Tabua larga com junta discreta
-       desencontrada (a junta fina e regular de antes lia como pauta
-       de caderno na Escolinha); carpete sem junta, so fibra. A faixa
-       da borda e o arremate do piso, nao uma cor colada. */
-    var FLOOR = FLOOR_MAT[m] || FLOOR_MAT.quarto;
-    var carpet = !!CARPET[m];
-    var plankH = 64;
-    var base = g.createLinearGradient(0, top, 0, top + Math.max(160, bodyH));
-    base.addColorStop(0, FLOOR[0]); base.addColorStop(0.5, FLOOR[1]);
-    base.addColorStop(1, FLOOR[2]);
-    g.fillStyle = base; g.fillRect(0, top, tw, bodyH);
-    for (var ry = top, row = 0; ry < top + bodyH; ry += plankH, row++){
-      if (!carpet){
-        g.fillStyle = row % 2 ? 'rgba(0,0,0,.07)' : 'rgba(255,255,255,.05)';
-        g.fillRect(0, ry, tw, plankH);
-        /* veios longos e suaves da madeira */
-        for (var gr2 = 0; gr2 < 7; gr2++){
-          var gh3 = hash01(row * 37.7 + gr2 * 13.9 + stageIdx * 71);
-          var gy2 = ry + 6 + gh3 * (plankH - 12);
-          g.strokeStyle = gr2 % 2 ? 'rgba(0,0,0,.10)' : 'rgba(255,235,200,.09)';
-          g.lineWidth = 1.6;
-          g.beginPath();
-          g.moveTo(gh3 * tw * 0.5, gy2);
-          g.quadraticCurveTo(tw * 0.5, gy2 + (gh3 - 0.5) * 6, tw * (0.6 + gh3 * 0.4), gy2);
-          g.stroke();
-        }
-        /* junta entre tabuas: fina, desencontrada, quase some */
-        g.fillStyle = 'rgba(0,0,0,.10)';
-        g.fillRect(0, ry + plankH - 1.5, tw, 1.5);
-        var seamOff = (row % 3) * cell * 2.4 + hash01(row * 3.1) * 60;
-        for (var sx3 = seamOff; sx3 < tw; sx3 += cell * 4.8) g.fillRect(sx3, ry, 1.6, plankH);
+    g.strokeStyle = 'rgba(255,255,255,.26)'; g.lineWidth = 1.8;
+    for (row = 0; row * 72 < th + 72; row++){
+      for (col = 0; col * 92 < tw + 92; col++){
+        var cx = col * 92 + (row % 2) * 46, cy = row * 72 + 36;
+        g.beginPath();
+        g.moveTo(cx, cy - 20); g.lineTo(cx + 26, cy); g.lineTo(cx, cy + 20);
+        g.lineTo(cx - 26, cy); g.closePath(); g.stroke();
+      }
+    }
+    for (row = 1; row * 72 < th; row++){
+      g.fillStyle = 'rgba(0,0,0,.20)'; g.fillRect(0, row * 72 - 1.5, tw, 3);
+      g.strokeStyle = 'rgba(255,255,255,.5)'; g.lineWidth = 1.8;
+      g.setLineDash([7, 6]);
+      g.beginPath(); g.moveTo(0, row * 72 - 6); g.lineTo(tw, row * 72 - 6); g.stroke();
+      g.setLineDash([]);
+    }
+  } else if (kind === 'tile'){
+    /* lajota com rejunte, variação de peça e desenho no centro */
+    var tileW = 92, tileH = 58;
+    for (row = 0; row * tileH < th; row++){
+      for (col = 0; col * tileW < tw; col++){
+        hx = col * tileW; hy = row * tileH;
+        g.fillStyle = (row + col) % 2 ? 'rgba(255,240,214,.08)' : 'rgba(90,50,20,.07)';
+        g.fillRect(hx, hy, tileW, tileH);
+        g.strokeStyle = 'rgba(96,58,28,.20)'; g.lineWidth = 1.5;
+        g.beginPath();
+        g.moveTo(hx + tileW / 2, hy + 10); g.lineTo(hx + tileW - 18, hy + tileH / 2);
+        g.lineTo(hx + tileW / 2, hy + tileH - 10); g.lineTo(hx + 18, hy + tileH / 2);
+        g.closePath(); g.stroke();
+        g.fillStyle = mat.accent; g.globalAlpha = 0.20;
+        g.beginPath(); g.arc(hx + tileW / 2, hy + tileH / 2, 4.5, 0, Math.PI * 2); g.fill();
+        g.globalAlpha = 1;
+      }
+      g.fillStyle = 'rgba(80,48,22,.45)'; g.fillRect(0, row * tileH - 1.5, tw, 3);
+    }
+    for (col = 0; col * tileW <= tw; col++){
+      g.fillStyle = 'rgba(80,48,22,.42)'; g.fillRect(col * tileW - 1.5, 0, 3, th);
+      g.fillStyle = 'rgba(255,244,220,.16)'; g.fillRect(col * tileW + 1.5, 0, 1.4, th);
+    }
+    for (i = 0; i < 260; i++){
+      g.fillStyle = i % 2 ? 'rgba(255,244,220,.10)' : 'rgba(80,48,22,.12)';
+      g.fillRect(hash01(seed + i * 9.1) * tw, hash01(seed + i * 5.3 + 9) * th, 2.6, 1.8);
+    }
+  } else if (kind === 'grass' || kind === 'dirt'){
+    /* terra em camadas com pedrinha, raiz e luz salpicada */
+    for (row = 0; row * 38 < th + 38; row++){
+      g.fillStyle = row % 2 ? 'rgba(0,0,0,.13)' : 'rgba(255,214,160,.08)';
+      g.beginPath(); g.moveTo(0, row * 38);
+      for (col = 0; col <= 8; col++)
+        g.quadraticCurveTo(col * tw / 8 - tw / 16,
+          row * 38 + (hash01(seed + row * 13 + col * 7) - 0.5) * 12, col * tw / 8, row * 38);
+      g.lineTo(tw, row * 38 + 38); g.lineTo(0, row * 38 + 38);
+      g.closePath(); g.fill();
+    }
+    for (i = 0; i < 420; i++){
+      hx = hash01(seed + i * 17.3) * tw; hy = 10 + hash01(seed + i * 29.7 + 20) * (th - 16);
+      if (i % 4 === 0){
+        g.fillStyle = i % 8 ? '#b8ab98' : '#d8cdb8';
+        g.beginPath(); g.ellipse(hx, hy, 4.2, 2.9, hash01(seed + i) * 3, 0, Math.PI * 2); g.fill();
+        g.fillStyle = 'rgba(255,255,255,.55)';
+        g.beginPath(); g.ellipse(hx - 1.2, hy - 1.1, 1.8, 1.1, 0, 0, Math.PI * 2); g.fill();
       } else {
-        /* fibra do carpete: pontinhos em dois tons */
-        for (var fb = 0; fb < 60; fb++){
-          var fh = hash01(row * 51.3 + fb * 7.7 + stageIdx * 13);
-          var fh2 = hash01(row * 29.1 + fb * 11.3);
-          g.fillStyle = fb % 2 ? 'rgba(255,255,255,.07)' : 'rgba(0,0,0,.10)';
-          g.fillRect(fh * tw, ry + fh2 * plankH, 3, 1.8);
-        }
+        g.fillStyle = i % 2 ? 'rgba(0,0,0,.26)' : 'rgba(253,199,140,.28)';
+        g.beginPath(); g.ellipse(hx, hy, 2.8, 1.8, hash01(seed + i) * 3, 0, Math.PI * 2); g.fill();
       }
     }
-    if (m === 'festa' || m === 'bingo' || m === 'baile'){
-      var dotC = ['#f472b6','#facc15','#67e8f9','#4ade80','#ffffff'];
-      for (var dt2 = 0; dt2 < 70; dt2++){
-        var dh = hash01(dt2 * 17.3 + stageIdx * 31), dh2 = hash01(dt2 * 29.1 + stageIdx * 7);
-        g.fillStyle = dotC[dt2 % 5]; g.globalAlpha = 0.28;
-        g.beginPath(); g.ellipse(dh * tw, top + 12 + dh2 * Math.min(bodyH - 20, 260), 3.4, 2.2, dh * 3, 0, Math.PI * 2); g.fill();
-      }
-      g.globalAlpha = 1;
+    g.strokeStyle = 'rgba(58,34,12,.6)'; g.lineCap = 'round';
+    for (i = 0; i < 26; i++){
+      hx = hash01(seed + i * 23.9) * tw;
+      g.lineWidth = 2.1;
+      g.beginPath(); g.moveTo(hx, 2);
+      g.quadraticCurveTo(hx + 8, 34, hx - 4, 58 + hash01(seed + i * 3) * 42); g.stroke();
+      g.lineWidth = 1.4;
+      g.beginPath(); g.moveTo(hx + 3, 28);
+      g.quadraticCurveTo(hx + 15, 44, hx + 19, 66 + hash01(seed + i * 5) * 30); g.stroke();
     }
-    /* luz do ambiente sobre o piso perto da linha de corrida,
-       escurecendo para baixo (longe da luz, atras dos controles) */
-    var sheen = g.createLinearGradient(0, top - 6, 0, top + 90);
-    sheen.addColorStop(0, 'rgba(255,244,214,.20)');
-    sheen.addColorStop(1, 'rgba(255,244,214,0)');
-    g.fillStyle = sheen; g.fillRect(0, top - 6, tw, 96);
-    var depth = g.createLinearGradient(0, top, 0, top + Math.max(150, bodyH));
-    depth.addColorStop(0, 'rgba(0,0,0,0)');
-    depth.addColorStop(1, 'rgba(0,0,0,.55)');
-    g.fillStyle = depth; g.fillRect(0, top, tw, bodyH);
-    /* arremate do piso: borda do material com brilho fino em cima */
-    g.fillStyle = EDGE_MAT[m] || FLOOR[2]; g.fillRect(0, top - 7, tw, 11);
-    g.fillStyle = 'rgba(255,246,220,.55)'; g.fillRect(0, top - 7, tw, 2.6);
-    g.fillStyle = 'rgba(0,0,0,.22)'; g.fillRect(0, top + 4, tw, 6);
+  } else if (kind === 'sand'){
+    for (row = 0; row * 34 < th + 34; row++){
+      g.fillStyle = row % 2 ? 'rgba(180,116,44,.10)' : 'rgba(255,252,230,.13)';
+      g.beginPath(); g.moveTo(0, row * 34);
+      for (col = 0; col <= 8; col++)
+        g.quadraticCurveTo(col * tw / 8 - tw / 16,
+          row * 34 + (hash01(seed + row * 11 + col * 5) - 0.5) * 10, col * tw / 8, row * 34);
+      g.lineTo(tw, row * 34 + 34); g.lineTo(0, row * 34 + 34);
+      g.closePath(); g.fill();
+    }
+    for (i = 0; i < 950; i++){
+      hx = hash01(seed + i * 13.7) * tw; hy = hash01(seed + i * 19.1 + 30) * th;
+      g.fillStyle = i % 3 ? 'rgba(255,252,230,.5)' : 'rgba(170,106,40,.34)';
+      g.beginPath(); g.ellipse(hx, hy, 2.1, 1.35, hash01(seed + i) * 3, 0, Math.PI * 2); g.fill();
+    }
+    for (i = 0; i < 16; i++){
+      hx = hash01(seed + i * 31.3) * tw; hy = 18 + hash01(seed + i * 17.9) * (th - 30);
+      g.fillStyle = i % 2 ? '#fda4af' : '#fff7ed';
+      g.beginPath(); g.arc(hx, hy, 4.6, Math.PI, 0); g.fill();
+      g.strokeStyle = 'rgba(190,90,60,.55)'; g.lineWidth = 1.2;
+      g.beginPath(); g.moveTo(hx, hy); g.lineTo(hx, hy - 4.4); g.stroke();
+    }
+  } else if (kind === 'street'){
+    /* concreto da calçada: agregado, junta de dilatação e trinca */
+    for (i = 0; i < 850; i++){
+      hx = hash01(seed + i * 11.9) * tw; hy = hash01(seed + i * 23.3 + 14) * th;
+      g.fillStyle = i % 3 ? 'rgba(255,255,255,.45)' : 'rgba(30,42,56,.45)';
+      g.fillRect(hx, hy, 2.4, 1.8);
+    }
+    for (col = 0; col * 138 <= tw; col++){
+      g.fillStyle = 'rgba(43,56,72,.48)'; g.fillRect(col * 138 - 1.6, 0, 3.2, th);
+      g.fillStyle = 'rgba(255,255,255,.28)'; g.fillRect(col * 138 + 1.6, 0, 1.5, th);
+    }
+    for (row = 1; row * 72 < th; row++){
+      g.fillStyle = 'rgba(43,56,72,.34)'; g.fillRect(0, row * 72 - 1.4, tw, 2.8);
+    }
+    g.strokeStyle = 'rgba(35,48,64,.5)'; g.lineWidth = 1.6; g.lineCap = 'round';
+    for (i = 0; i < 7; i++){
+      hx = hash01(seed + i * 41.7) * tw; hy = hash01(seed + i * 19.3) * th * 0.7;
+      g.beginPath(); g.moveTo(hx, hy);
+      g.lineTo(hx + 22, hy + 16); g.lineTo(hx + 34, hy + 13); g.lineTo(hx + 58, hy + 30);
+      g.stroke();
+    }
+  } else { /* rubber: piso emborrachado do parquinho */
+    var gran = ['#f472b6', '#facc15', '#ffffff', '#4ade80', '#fb923c', '#67e8f9'];
+    for (i = 0; i < 1150; i++){
+      hx = hash01(seed + i * 9.7) * tw; hy = hash01(seed + i * 15.1 + 22) * th;
+      g.fillStyle = gran[i % gran.length]; g.globalAlpha = 0.68;
+      g.beginPath(); g.ellipse(hx, hy, 2.5, 1.7, hash01(seed + i) * 3, 0, Math.PI * 2); g.fill();
+    }
+    g.globalAlpha = 1;
+    for (col = 0; col * 92 <= tw; col++){
+      g.fillStyle = 'rgba(8,48,80,.5)'; g.fillRect(col * 92 - 1.6, 0, 3.2, th);
+      g.fillStyle = 'rgba(255,255,255,.22)'; g.fillRect(col * 92 + 1.6, 0, 1.4, th);
+    }
+    for (row = 1; row * 72 < th; row++){
+      g.fillStyle = 'rgba(8,48,80,.42)'; g.fillRect(0, row * 72 - 1.5, tw, 3);
+    }
   }
-  groundTileCache = { key:key, canvas:c, w:tw, h:th, top:top, ss:SS };
-  return groundTileCache;
+  /* luz do ambiente no topo da frente, sombra crescendo para baixo */
+  var sheen = g.createLinearGradient(0, 0, 0, 84);
+  sheen.addColorStop(0, 'rgba(255,246,220,.20)');
+  sheen.addColorStop(1, 'rgba(255,246,220,0)');
+  g.fillStyle = sheen; g.fillRect(0, 0, tw, 84);
+  var shade = g.createLinearGradient(0, 0, 0, th);
+  shade.addColorStop(0, 'rgba(0,0,0,0)');
+  shade.addColorStop(1, ramp ? 'rgba(0,0,0,.34)' : 'rgba(0,0,0,.42)');
+  g.fillStyle = shade; g.fillRect(0, 0, tw, th);
+  if (!ramp){
+    /* o piso plano funde no cenário: a frente some aos poucos em
+       vez de terminar numa linha reta cortando o desenho */
+    var fadeStart = 34, fadeEnd = Math.min(th, 148);
+    var fade = g.createLinearGradient(0, fadeStart, 0, fadeEnd);
+    fade.addColorStop(0, 'rgba(0,0,0,0)');
+    fade.addColorStop(0.38, 'rgba(0,0,0,.58)');
+    fade.addColorStop(0.72, 'rgba(0,0,0,.93)');
+    fade.addColorStop(1, 'rgba(0,0,0,1)');
+    g.globalCompositeOperation = 'destination-out';
+    g.fillStyle = fade; g.fillRect(0, fadeStart, tw, th - fadeStart);
+    g.globalCompositeOperation = 'source-over';
+  }
+  var tex = { canvas:c, w:tw, h:th, ss:SS };
+  terrainTexCache[key] = tex;
+  return tex;
+}
+function terrainPoints(L, a, b, ramp){
+  var pts = [], step = 8, wx;
+  for (wx = a; wx < b; wx += step){
+    var gg = groundAt(L, wx);
+    var y = gg ? gg.y : (ramp ? GROUND_Y - ramp.h * (wx - ramp.x) / ramp.w : GROUND_Y);
+    pts.push({ wx:wx, x:wx - camX, y:y });
+  }
+  var ge = groundAt(L, b);
+  pts.push({ wx:b, x:b - camX,
+    y:ge ? ge.y : (ramp ? GROUND_Y - ramp.h * (b - ramp.x) / ramp.w : GROUND_Y) });
+  return pts;
+}
+function terrainPath(pts, bottomY, dy){
+  ctx.beginPath();
+  ctx.moveTo(pts[0].x, pts[0].y + (dy || 0));
+  for (var i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x, pts[i].y + (dy || 0));
+  ctx.lineTo(pts[pts.length - 1].x, bottomY);
+  ctx.lineTo(pts[0].x, bottomY);
+  ctx.closePath();
+}
+function fillTerrainTexture(tex, a, b, topY){
+  var srcX = ((a % tex.w) + tex.w) % tex.w;
+  var dx = a - camX, remaining = b - a;
+  while (remaining > 0){
+    var slice = Math.min(remaining, tex.w - srcX);
+    ctx.drawImage(tex.canvas, srcX * tex.ss, 0, slice * tex.ss, tex.h * tex.ss,
+                  dx, topY, slice, tex.h);
+    dx += slice; remaining -= slice; srcX = 0;
+  }
+}
+function yOnTerrain(pts, wx){
+  if (wx <= pts[0].wx) return pts[0].y;
+  for (var i = 1; i < pts.length; i++){
+    if (wx <= pts[i].wx){
+      var p0 = pts[i - 1], p1 = pts[i];
+      var f = (wx - p0.wx) / Math.max(1, p1.wx - p0.wx);
+      return p0.y + (p1.y - p0.y) * f;
+    }
+  }
+  return pts[pts.length - 1].y;
+}
+function drawSurfaceCap(zone, pts){
+  var mat = terrainMat(zone.motif), m = zone.motif;
+  var minY = pts[0].y, maxY = pts[0].y, i;
+  pts.forEach(function(p){ if (p.y < minY) minY = p.y; if (p.y > maxY) maxY = p.y; });
+  /* faixa da superfície em perspectiva: o plano onde ele pisa,
+     atrás dos pés, no material do lugar */
+  ctx.save();
+  ctx.beginPath();
+  ctx.moveTo(pts[0].x, pts[0].y - 16);
+  for (i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x, pts[i].y - 16);
+  for (i = pts.length - 1; i >= 0; i--) ctx.lineTo(pts[i].x, pts[i].y + 3);
+  ctx.closePath();
+  var topG = ctx.createLinearGradient(0, minY - 16, 0, maxY + 3);
+  topG.addColorStop(0, mat.top[0]); topG.addColorStop(0.55, mat.top[1]);
+  topG.addColorStop(1, mat.top[2]);
+  ctx.fillStyle = topG; ctx.fill();
+  ctx.clip();
+  var a = pts[0].wx, b = pts[pts.length - 1].wx;
+  if (m === 'parque'){
+    /* placas coloridas do piso emborrachado */
+    var plateCols = ['rgba(244,114,182,.5)', 'rgba(250,204,21,.45)',
+                     'rgba(74,222,128,.45)', 'rgba(251,146,60,.5)'];
+    for (var pw = Math.floor(a / 92) * 92; pw < b; pw += 92){
+      var pIdx = Math.abs(Math.round(pw / 92)) % 4;
+      var y0 = yOnTerrain(pts, Math.max(a, pw)), y1 = yOnTerrain(pts, Math.min(b, pw + 92));
+      ctx.fillStyle = plateCols[pIdx];
+      ctx.beginPath();
+      ctx.moveTo(Math.max(a, pw) - camX, y0 - 16);
+      ctx.lineTo(Math.min(b, pw + 92) - camX, y1 - 16);
+      ctx.lineTo(Math.min(b, pw + 92) - camX, y1 + 3);
+      ctx.lineTo(Math.max(a, pw) - camX, y0 + 3);
+      ctx.closePath(); ctx.fill();
+    }
+  }
+  /* juntas das peças atravessando a superfície em perspectiva */
+  var seamStep = mat.kind === 'carpet' ? 138 : 92;
+  if (mat.kind !== 'grass' && mat.kind !== 'sand' && mat.kind !== 'dirt'){
+    ctx.strokeStyle = mat.seam; ctx.lineWidth = 2;
+    for (var sw = Math.ceil(a / seamStep) * seamStep; sw <= b; sw += seamStep){
+      var sy = yOnTerrain(pts, sw), sx = sw - camX;
+      ctx.beginPath(); ctx.moveTo(sx + 9, sy - 16); ctx.lineTo(sx - 2, sy + 3); ctx.stroke();
+      ctx.strokeStyle = 'rgba(255,255,255,.20)';
+      ctx.beginPath(); ctx.moveTo(sx + 11, sy - 16); ctx.lineTo(sx, sy + 3); ctx.stroke();
+      ctx.strokeStyle = mat.seam;
+    }
+    /* veio / rejunte correndo ao longo da superfície */
+    [-11, -6].forEach(function(off){
+      ctx.strokeStyle = mat.kind === 'wood' ? 'rgba(90,54,20,.22)' : mat.seam;
+      ctx.globalAlpha = mat.kind === 'wood' ? 1 : 0.55;
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(pts[0].x, pts[0].y + off);
+      for (i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x, pts[i].y + off);
+      ctx.stroke();
+      ctx.globalAlpha = 1;
+    });
+  }
+  if (mat.kind === 'carpet'){
+    ctx.strokeStyle = 'rgba(255,255,255,.55)'; ctx.lineWidth = 1.8;
+    ctx.setLineDash([7, 6]);
+    ctx.beginPath();
+    ctx.moveTo(pts[0].x, pts[0].y - 2);
+    for (i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x, pts[i].y - 2);
+    ctx.stroke(); ctx.setLineDash([]);
+  }
+  /* grão da superfície: fibra, areia, agregado, confete, reflexo */
+  if (quality > 0){
+    var dotCols = m === 'festa' || m === 'bingo'
+      ? ['#f472b6', '#facc15', '#67e8f9', '#4ade80', '#ffffff']
+      : [mat.hi, mat.accent, 'rgba(0,0,0,.25)'];
+    for (var dw = Math.floor(a / 23) * 23; dw <= b; dw += 23){
+      var dh = hash01(dw * 0.37 + stageIdx * 19.1);
+      if (dh < 0.22) continue;
+      var dy2 = yOnTerrain(pts, dw) - 3 - dh * 10;
+      ctx.fillStyle = dotCols[Math.abs(Math.round(dw / 23)) % dotCols.length];
+      ctx.globalAlpha = m === 'festa' || m === 'bingo' ? 0.75 : 0.5;
+      ctx.beginPath();
+      ctx.ellipse(dw - camX + dh * 12, dy2, 2.5, 1.5, dh * 3, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+    if (m === 'baile' || m === 'festa'){
+      /* reflexo das luzes no piso encerado */
+      ctx.strokeStyle = 'rgba(255,246,220,.5)'; ctx.lineWidth = 2.4; ctx.lineCap = 'round';
+      for (var rw = Math.floor(a / 138) * 138; rw <= b; rw += 138){
+        var ry = yOnTerrain(pts, rw + 40);
+        ctx.beginPath();
+        ctx.moveTo(rw + 18 - camX, ry - 12);
+        ctx.lineTo(rw + 62 - camX, ry - 5);
+        ctx.stroke();
+      }
+    }
+    if (mat.kind === 'sand'){
+      ctx.strokeStyle = 'rgba(190,130,52,.4)'; ctx.lineWidth = 1.8;
+      for (var aw = Math.floor(a / 46) * 46; aw <= b; aw += 46){
+        var ay = yOnTerrain(pts, aw + 23);
+        ctx.beginPath();
+        ctx.arc(aw + 23 - camX, ay - 2, 17, Math.PI * 1.12, Math.PI * 1.88);
+        ctx.stroke();
+      }
+    }
+  }
+  ctx.restore();
+  /* franja viva: lâmina de grama balançando na borda do gramado
+     e na beira do caminho de terra da chácara */
+  if (quality > 0 && (mat.kind === 'grass' || mat.kind === 'dirt')){
+    ctx.save(); ctx.lineCap = 'round';
+    var bladeStep = mat.kind === 'grass' ? 15 : 24;
+    for (var bw = Math.floor(a / bladeStep) * bladeStep; bw <= b; bw += bladeStep){
+      var bh = hash01(bw * 0.53 + stageIdx * 7.7);
+      if (mat.kind === 'dirt' && bh < 0.35) continue;
+      var by = yOnTerrain(pts, bw), bx = bw - camX;
+      var sway = Math.sin(globalT * 2.3 + bw * 0.045) * 2.4;
+      ctx.strokeStyle = ['#65a30d', '#22c55e', '#a3e635', '#16a34a'][Math.abs(Math.round(bw / bladeStep)) % 4];
+      ctx.lineWidth = 2.3;
+      ctx.beginPath(); ctx.moveTo(bx, by - 7);
+      ctx.quadraticCurveTo(bx + sway * 0.5, by - 16 - bh * 6, bx + sway, by - 17 - bh * 8);
+      ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(bx + 6, by - 6);
+      ctx.quadraticCurveTo(bx + 8 + sway * 0.5, by - 13 - bh * 5, bx + 10 + sway, by - 14 - bh * 6);
+      ctx.stroke();
+      if (mat.kind === 'grass' && bh > 0.93){
+        ctx.fillStyle = ['#f472b6', '#ffffff', '#facc15'][Math.abs(Math.round(bw)) % 3];
+        ctx.beginPath(); ctx.arc(bx + sway, by - 20 - bh * 6, 3.2, 0, Math.PI * 2); ctx.fill();
+      }
+    }
+    ctx.restore();
+  }
+  /* arremate: brilho na borda de trás, sombra na frente */
+  ctx.save();
+  ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+  ctx.strokeStyle = mat.hi; ctx.globalAlpha = 0.65; ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(pts[0].x, pts[0].y - 15);
+  for (i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x, pts[i].y - 15);
+  ctx.stroke();
+  ctx.globalAlpha = 1;
+  ctx.strokeStyle = mat.edge; ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.moveTo(pts[0].x, pts[0].y + 2);
+  for (i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x, pts[i].y + 2);
+  ctx.stroke();
+  ctx.strokeStyle = 'rgba(0,0,0,.20)'; ctx.lineWidth = 5;
+  ctx.beginPath();
+  ctx.moveTo(pts[0].x, pts[0].y + 6);
+  for (i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x, pts[i].y + 6);
+  ctx.stroke();
+  ctx.restore();
+}
+function drawTerrain(zone, L, x0, x1){
+  var mat = terrainMat(zone.motif);
+  /* piso plano: frente texturizada fundindo no cenário, cortada
+     exatamente nas bordas do buraco */
+  var cuts = [x0, x1];
+  L.pits.forEach(function(pt){
+    if (pt.x > x0 && pt.x < x1) cuts.push(pt.x);
+    if (pt.x + pt.w > x0 && pt.x + pt.w < x1) cuts.push(pt.x + pt.w);
+  });
+  cuts.sort(function(p, q){ return p - q; });
+  var flatTex = terrainTexture(zone, false);
+  for (var ci = 0; ci < cuts.length - 1; ci++){
+    var a = cuts[ci], b = cuts[ci + 1];
+    if (b - a < 1 || overPit(L, (a + b) / 2)) continue;
+    var pts = terrainPoints(L, a, b, null);
+    pts.forEach(function(p){ p.y = GROUND_Y; });
+    ctx.save();
+    terrainPath(pts, VIEW_H + 80, 2);
+    ctx.clip();
+    fillTerrainTexture(flatTex, a, b, GROUND_Y + 2);
+    ctx.restore();
+    drawSurfaceCap(zone, pts);
+  }
+  /* rampas: objeto do lugar apoiado no piso — a frente desce só
+     até a linha do chão, nunca até o fundo da tela */
+  var rampTex = terrainTexture(zone, true);
+  L.ramps.forEach(function(rp){
+    var a = Math.max(x0, rp.x), b = Math.min(x1, rp.x + rp.w);
+    if (b - a < 2) return;
+    var pts = terrainPoints(L, a, b, rp);
+    var minY = pts[0].y;
+    pts.forEach(function(p){ if (p.y < minY) minY = p.y; });
+    /* sombra de contato do objeto sobre o piso */
+    ctx.save();
+    ctx.translate(7, 7);
+    terrainPath(pts, GROUND_Y + 4, 2);
+    ctx.fillStyle = 'rgba(20,10,4,.20)';
+    ctx.fill();
+    ctx.restore();
+    ctx.save();
+    terrainPath(pts, GROUND_Y + 4, 2);
+    ctx.clip();
+    fillTerrainTexture(rampTex, a, b, minY - 18);
+    /* contorno interno do painel / estrato do montinho */
+    ctx.strokeStyle = mat.seam; ctx.globalAlpha = 0.5;
+    ctx.lineWidth = 4; ctx.lineJoin = 'round';
+    ctx.beginPath();
+    var started = false;
+    pts.forEach(function(p){
+      var yy = Math.min(p.y + 24, GROUND_Y - 2);
+      if (p.y > GROUND_Y - 30) return;
+      if (!started){ ctx.moveTo(p.x, yy); started = true; }
+      else ctx.lineTo(p.x, yy);
+    });
+    if (started) ctx.stroke();
+    ctx.globalAlpha = 1;
+    /* painel recuado da frente: a rampa lê como objeto acabado
+       do lugar (móvel, tablado, montinho), não como cunha chapada */
+    ctx.strokeStyle = mat.seam; ctx.globalAlpha = 0.55; ctx.lineWidth = 3;
+    ctx.lineJoin = 'round';
+    ctx.beginPath();
+    var panelStarted = false, panelLastX = 0;
+    pts.forEach(function(p){
+      if (p.y > GROUND_Y - 62) return;
+      var yy = Math.min(p.y + 40, GROUND_Y - 20);
+      if (!panelStarted){ ctx.moveTo(p.x + 14, yy); panelStarted = true; }
+      else ctx.lineTo(p.x, yy);
+      panelLastX = p.x;
+    });
+    if (panelStarted){
+      ctx.lineTo(panelLastX - 12, GROUND_Y - 18);
+      ctx.stroke();
+      ctx.strokeStyle = mat.hi; ctx.globalAlpha = 0.35; ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      var hiStarted = false;
+      pts.forEach(function(p){
+        if (p.y > GROUND_Y - 62) return;
+        var yy = Math.min(p.y + 45, GROUND_Y - 15);
+        if (!hiStarted){ ctx.moveTo(p.x + 14, yy); hiStarted = true; }
+        else ctx.lineTo(p.x, yy);
+      });
+      if (hiStarted) ctx.stroke();
+    }
+    ctx.globalAlpha = 1;
+    /* detalhe do lugar aplicado na frente da rampa */
+    if (rp.h > 84){
+      var acx = (rp.x + rp.w * 0.58) - camX, acy = GROUND_Y - rp.h * 0.30;
+      if (acx > -40 && acx < VIEW_W + 40){
+        ctx.save(); ctx.globalAlpha = 0.82;
+        if (zone.motif === 'gemeas'){
+          ctx.fillStyle = '#fff1f5'; ctx.font = '900 30px Nunito, sans-serif';
+          ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+          ctx.fillText('♥', acx, acy);
+        } else if (zone.motif === 'bingo'){
+          ctx.strokeStyle = '#facc15'; ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.moveTo(acx, acy - 17); ctx.lineTo(acx + 22, acy);
+          ctx.lineTo(acx, acy + 17); ctx.lineTo(acx - 22, acy);
+          ctx.closePath(); ctx.stroke();
+          ctx.fillStyle = '#facc15';
+          ctx.beginPath(); ctx.arc(acx, acy, 4.5, 0, Math.PI * 2); ctx.fill();
+        } else if (zone.motif === 'quarto' || zone.motif === 'escola'){
+          outfitSpark(ctx, acx, acy, 15, zone.motif === 'quarto' ? '#fde68a' : '#ffffff');
+        } else if (zone.motif === 'parque'){
+          ['#f472b6', '#facc15', '#4ade80'].forEach(function(cc, ii){
+            ctx.fillStyle = cc;
+            ctx.beginPath(); ctx.arc(acx + (ii - 1) * 30, acy, 9, 0, Math.PI * 2); ctx.fill();
+            ctx.fillStyle = 'rgba(255,255,255,.65)';
+            ctx.beginPath(); ctx.arc(acx + (ii - 1) * 30 - 3, acy - 3, 3, 0, Math.PI * 2); ctx.fill();
+          });
+        } else if (zone.motif === 'rua'){
+          ctx.fillStyle = '#facc15';
+          ctx.fillRect(acx - 52, acy - 4, 104, 8);
+          ctx.fillStyle = 'rgba(255,255,255,.75)';
+          for (var td = -2; td <= 2; td++){
+            ctx.beginPath(); ctx.arc(acx + td * 22, acy + 16, 3.4, 0, Math.PI * 2); ctx.fill();
+          }
+        } else if (zone.motif === 'praia'){
+          ctx.fillStyle = '#fda4af';
+          ctx.beginPath(); ctx.arc(acx, acy + 8, 17, Math.PI, 0); ctx.fill();
+          ctx.strokeStyle = 'rgba(190,90,60,.7)'; ctx.lineWidth = 2;
+          [-1, 0, 1].forEach(function(off){
+            ctx.beginPath(); ctx.moveTo(acx, acy + 8);
+            ctx.lineTo(acx + off * 12, acy - 7); ctx.stroke();
+          });
+        } else if (zone.motif === 'festa' || zone.motif === 'baile'){
+          ['#f472b6', '#facc15', '#67e8f9', '#4ade80', '#ffffff'].forEach(function(cc, ii){
+            ctx.fillStyle = cc;
+            ctx.beginPath();
+            ctx.ellipse(acx + (ii - 2) * 24, acy + (ii % 2) * 13 - 6, 5, 3, ii, 0, Math.PI * 2);
+            ctx.fill();
+          });
+        } else {
+          /* florzinha da casa/vovó/quintal/chácara plantada na frente */
+          ctx.strokeStyle = '#2f7d2b'; ctx.lineWidth = 3; ctx.lineCap = 'round';
+          ctx.beginPath(); ctx.moveTo(acx, acy + 18);
+          ctx.quadraticCurveTo(acx + 3, acy + 4, acx, acy - 6); ctx.stroke();
+          ctx.fillStyle = '#f472b6';
+          for (var fp = 0; fp < 5; fp++){
+            var fa = fp / 5 * Math.PI * 2;
+            ctx.beginPath();
+            ctx.arc(acx + Math.cos(fa) * 8, acy - 12 + Math.sin(fa) * 8, 6, 0, Math.PI * 2);
+            ctx.fill();
+          }
+          ctx.fillStyle = '#facc15';
+          ctx.beginPath(); ctx.arc(acx, acy - 12, 4.5, 0, Math.PI * 2); ctx.fill();
+        }
+        ctx.restore();
+      }
+    }
+    /* parede de descida no topo: face acabada, mais escura, com
+       arremate vertical — não é o bloco cortado no ar */
+    if (rp.x + rp.w >= x0 && rp.x + rp.w <= x1){
+      var crestX = rp.x + rp.w - camX, crestY = GROUND_Y - rp.h;
+      var faceG = ctx.createLinearGradient(crestX - 16, 0, crestX, 0);
+      faceG.addColorStop(0, 'rgba(0,0,0,0)');
+      faceG.addColorStop(1, 'rgba(0,0,0,.34)');
+      ctx.fillStyle = faceG;
+      ctx.fillRect(crestX - 16, crestY, 16, GROUND_Y - crestY + 4);
+      ctx.strokeStyle = mat.edge; ctx.globalAlpha = 0.75; ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(crestX - 11, crestY + 16);
+      ctx.lineTo(crestX - 11, GROUND_Y - 2);
+      ctx.stroke();
+      ctx.globalAlpha = 1;
+      ctx.strokeStyle = mat.hi; ctx.globalAlpha = 0.7; ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(crestX - 1, crestY + 3);
+      ctx.lineTo(crestX - 1, GROUND_Y + 2);
+      ctx.stroke();
+      ctx.globalAlpha = 1;
+    }
+    /* rodapé do objeto encostando no piso */
+    ctx.fillStyle = 'rgba(0,0,0,.26)';
+    ctx.fillRect(a - camX, GROUND_Y - 3, b - a, 7);
+    ctx.fillStyle = mat.hi; ctx.globalAlpha = 0.35;
+    ctx.fillRect(a - camX, GROUND_Y - 3, b - a, 1.8);
+    ctx.globalAlpha = 1;
+    ctx.restore();
+    drawSurfaceCap(zone, pts);
+  });
 }
 /* franja de grama balançando: sprite pronto por coluna, deslocado
    pelo vento — animação viva sem 9 traços por coluna a cada quadro */
@@ -5474,220 +5936,8 @@ function draw(){
     ctx.restore();
   });
 
-  /* chão + rampas, com buracos. Nas fases externas, chão de verdade:
-     terra em camadas com pedrinhas e raízes sob gramado com franja
-     de lâminas e luz salpicada (Quintal/Chácara), areia granulada
-     (Praia), asfalto com meio-fio (Rua) e borracha granulada
-     (Parquinho). Dentro de casa, o piso xadrez continua. */
-  var cell = 46;
-  var outdoorGround = !!OUTDOOR[zone.motif];
-  var grassGround = zone.motif === 'quintal' || zone.motif === 'chacara';
-  /* trechos planos saem do ladrilho pré-pintado em fatias; só as
-     colunas de rampa (poucas) continuam pintadas na hora abaixo */
-  var tile = groundTile(zone), runStart = null, bladeCols = [];
-  var flushRun = function(endGx){
-    if (runStart === null) return;
-    var srcX = ((runStart % tile.w) + tile.w) % tile.w;
-    var dx = runStart - camX, remaining = endGx - runStart;
-    while (remaining > 0){
-      var slice = Math.min(remaining, tile.w - srcX);
-      ctx.drawImage(tile.canvas, srcX * tile.ss, 0, slice * tile.ss, tile.h * tile.ss,
-                    dx, GROUND_Y - tile.top, slice, tile.h);
-      dx += slice; remaining -= slice; srcX = 0;
-    }
-    runStart = null;
-  };
-  for (var gx=Math.floor(x0/cell)*cell; gx<x1; gx+=cell){
-    var g = groundAt(L, gx+cell/2);
-    if (g && Math.abs(g.y - GROUND_Y) < 0.5){
-      if (runStart === null){
-        /* o chao recomeça EXATAMENTE onde o buraco/rampa termina,
-           mesmo no meio do bloco de 46px - sem vao vazio entre o
-           fim do buraco e o chao que volta */
-        runStart = gx;
-        L.pits.forEach(function(pt){
-          var pe = pt.x + pt.w;
-          if (pe > gx - cell && pe < gx + cell) runStart = pe;
-        });
-        L.ramps.forEach(function(rp){
-          var re = rp.x + rp.w;
-          if (re > gx - cell && re < gx + cell && re > runStart) runStart = re;
-        });
-      }
-      if (grassGround && !L.pits.some(function(pt){
-        return gx < pt.x + pt.w && gx + cell > pt.x;
-      })) bladeCols.push(gx);
-      continue;
-    }
-    /* o chao termina EXATAMENTE na borda do buraco (ou no pe da
-       rampa), nao no fim do bloco anterior: era o espaco vazio
-       entre o chao e o buraco que o Rafael apontou */
-    if (runStart !== null){
-      var runEnd = gx;
-      L.pits.forEach(function(pt){
-        if (pt.x > gx - cell && pt.x < gx + cell) runEnd = pt.x;
-      });
-      L.ramps.forEach(function(rp){
-        if (rp.x > gx - cell && rp.x < gx + cell) runEnd = rp.x;
-      });
-      flushRun(Math.max(runStart, runEnd));
-    }
-    if (!g) continue;
-    var sx2 = gx - camX;
-    var topY = g.y;
-    /* coluna da rampa recortada no pe/topo exatos da rampa */
-    var rampHere = null;
-    L.ramps.forEach(function(rp){
-      if (gx + cell/2 >= rp.x && gx + cell/2 <= rp.x + rp.w) rampHere = rp;
-    });
-    ctx.save();
-    if (rampHere){
-      ctx.beginPath();
-      ctx.rect(rampHere.x - camX, 0, rampHere.w, VIEW_H + 80);
-      ctx.clip();
-    }
-    if (outdoorGround){
-      var colIdx = Math.round(gx / cell);
-      var bodyH = VIEW_H - topY + 60;
-      var soil = ctx.createLinearGradient(0, topY, 0, topY + Math.max(120, bodyH));
-      if (grassGround){
-        soil.addColorStop(0, '#4a2f18'); soil.addColorStop(0.22, '#6b4423');
-        soil.addColorStop(0.55, '#7c4a21'); soil.addColorStop(1, '#40260f');
-      } else if (zone.motif === 'praia'){
-        soil.addColorStop(0, '#fcd34d'); soil.addColorStop(0.35, '#f59e0b');
-        soil.addColorStop(1, '#b45309');
-      } else if (zone.motif === 'rua'){
-        soil.addColorStop(0, '#64748b'); soil.addColorStop(0.3, '#475569');
-        soil.addColorStop(1, '#1e293b');
-      } else { /* parquinho: piso emborrachado */
-        soil.addColorStop(0, '#0284c7'); soil.addColorStop(0.5, '#0369a1');
-        soil.addColorStop(1, '#0c4a6e');
-      }
-      ctx.fillStyle = soil;
-      ctx.fillRect(sx2, topY, cell + 1, bodyH);
-      if (quality > 0){
-        /* textura: grãos, pedrinhas com brilho e raízes na terra */
-        var grains = quality === 2 ? 9 : 5;
-        for (var gr = 0; gr < grains; gr++){
-          var gh = hash01(colIdx * 31.7 + gr * 17.3 + stageIdx * 101);
-          var gh2 = hash01(colIdx * 13.1 + gr * 29.7 + stageIdx * 57);
-          var gxp = sx2 + gh * cell, gyp = topY + 16 + gh2 * Math.min(bodyH - 24, 230);
-          if (grassGround){
-            if (gr % 3 === 0){ /* pedrinha */
-              ctx.fillStyle = gr % 2 ? '#a8a29e' : '#d6d3d1';
-              ctx.beginPath(); ctx.ellipse(gxp, gyp, 3.6, 2.5, gh, 0, Math.PI * 2); ctx.fill();
-              ctx.fillStyle = 'rgba(255,255,255,.55)';
-              ctx.beginPath(); ctx.ellipse(gxp - 1, gyp - 1, 1.6, 1, gh, 0, Math.PI * 2); ctx.fill();
-            } else {
-              ctx.fillStyle = gr % 2 ? 'rgba(0,0,0,.28)' : 'rgba(253,186,116,.30)';
-              ctx.beginPath(); ctx.ellipse(gxp, gyp, 2.6, 1.7, gh * 3, 0, Math.PI * 2); ctx.fill();
-            }
-          } else if (zone.motif === 'praia'){
-            ctx.fillStyle = gr % 2 ? 'rgba(255,255,255,.5)' : 'rgba(146,64,14,.35)';
-            ctx.beginPath(); ctx.ellipse(gxp, gyp, 2.2, 1.4, gh * 3, 0, Math.PI * 2); ctx.fill();
-          } else if (zone.motif === 'rua'){
-            ctx.fillStyle = gr % 2 ? 'rgba(226,232,240,.4)' : 'rgba(0,0,0,.35)';
-            ctx.fillRect(gxp, gyp, 2.4, 1.8);
-          } else {
-            ctx.fillStyle = ['#f472b6', '#facc15', '#ffffff', '#4ade80'][gr % 4];
-            ctx.globalAlpha = 0.5;
-            ctx.beginPath(); ctx.ellipse(gxp, gyp, 2.4, 1.6, gh * 3, 0, Math.PI * 2); ctx.fill();
-            ctx.globalAlpha = 1;
-          }
-        }
-        if (grassGround && hash01(colIdx * 7.9 + stageIdx) > 0.45){
-          /* raiz descendo da grama para dentro da terra */
-          ctx.strokeStyle = 'rgba(58,32,10,.65)'; ctx.lineWidth = 2; ctx.lineCap = 'round';
-          var rxp = sx2 + 8 + hash01(colIdx * 3.3) * 30;
-          ctx.beginPath(); ctx.moveTo(rxp, topY + 8);
-          ctx.quadraticCurveTo(rxp + 6, topY + 30, rxp - 3, topY + 52 + hash01(colIdx) * 26);
-          ctx.stroke();
-          ctx.lineWidth = 1.4;
-          ctx.beginPath(); ctx.moveTo(rxp + 3, topY + 26);
-          ctx.quadraticCurveTo(rxp + 12, topY + 38, rxp + 15, topY + 54);
-          ctx.stroke();
-        }
-        if (grassGround && hash01(colIdx * 11.3 + stageIdx * 3) > 0.6){
-          /* luz do sol salpicada atravessando a copa, sobre o gramado */
-          ctx.fillStyle = 'rgba(254,249,195,.20)';
-          ctx.beginPath();
-          ctx.ellipse(sx2 + cell / 2, topY - 4, cell * 0.62, 7, 0, 0, Math.PI * 2);
-          ctx.fill();
-        }
-      }
-      /* topo do chão */
-      if (grassGround){
-        var lawn = ctx.createLinearGradient(0, topY - 11, 0, topY + 10);
-        lawn.addColorStop(0, '#84cc16'); lawn.addColorStop(0.45, '#22c55e');
-        lawn.addColorStop(1, '#15803d');
-        ctx.fillStyle = lawn;
-        ctx.fillRect(sx2, topY - 10, cell + 1, 19);
-        ctx.fillStyle = 'rgba(20,83,45,.55)';
-        ctx.fillRect(sx2, topY + 9, cell + 1, 5);
-        if (quality > 0){
-          /* franja de lâminas de grama balançando na borda */
-          ctx.lineCap = 'round';
-          var bladesN = quality === 2 ? 9 : 6;
-          for (var bl = 0; bl < bladesN; bl++){
-            var bh = hash01(colIdx * 41.3 + bl * 9.7);
-            var bxp = sx2 + (bl + 0.5) * cell / bladesN;
-            var swayB = Math.sin(globalT * 2.3 + colIdx * 1.4 + bl) * 2.4;
-            ctx.strokeStyle = ['#65a30d', '#22c55e', '#a3e635', '#16a34a'][bl % 4];
-            ctx.lineWidth = 2.3;
-            ctx.beginPath(); ctx.moveTo(bxp, topY - 6);
-            ctx.quadraticCurveTo(bxp + swayB * 0.5, topY - 15 - bh * 6,
-                                 bxp + swayB, topY - 15 - bh * 7);
-            ctx.stroke();
-          }
-        }
-      } else if (zone.motif === 'praia'){
-        ctx.fillStyle = '#fde68a'; ctx.fillRect(sx2, topY - 9, cell + 1, 15);
-        ctx.fillStyle = 'rgba(255,255,255,.65)'; ctx.fillRect(sx2, topY - 9, cell + 1, 3);
-        ctx.fillStyle = 'rgba(180,83,9,.45)'; ctx.fillRect(sx2, topY + 6, cell + 1, 5);
-      } else if (zone.motif === 'rua'){
-        /* meio-fio e calçada com junta entre as placas */
-        ctx.fillStyle = '#e2e8f0'; ctx.fillRect(sx2, topY - 9, cell + 1, 13);
-        ctx.fillStyle = '#94a3b8'; ctx.fillRect(sx2, topY + 4, cell + 1, 7);
-        ctx.fillStyle = 'rgba(71,85,105,.7)'; ctx.fillRect(sx2, topY - 9, 2.4, 20);
-        ctx.fillStyle = 'rgba(255,255,255,.6)'; ctx.fillRect(sx2, topY - 9, cell + 1, 2.6);
-      } else {
-        ctx.fillStyle = zone.top; ctx.fillRect(sx2, topY - 9, cell + 1, 15);
-        ctx.fillStyle = zone.topDark; ctx.fillRect(sx2, topY + 6, cell + 1, 5);
-        ctx.fillStyle = 'rgba(255,255,255,.35)'; ctx.fillRect(sx2, topY - 9, cell + 1, 3);
-      }
-      ctx.restore();
-      continue;
-    }
-    /* corpo da rampa interna: mesmo piso do ambiente, escurecendo
-       para baixo, arremate igual ao do chao plano */
-    var rampMat = FLOOR_MAT[zone.motif] || FLOOR_MAT.quarto;
-    var rampBody = ctx.createLinearGradient(0, topY, 0, VIEW_H);
-    rampBody.addColorStop(0, rampMat[0]); rampBody.addColorStop(0.55, rampMat[1]);
-    rampBody.addColorStop(1, rampMat[2]);
-    ctx.fillStyle = rampBody;
-    ctx.fillRect(sx2, topY, cell+1, VIEW_H - topY + 60);
-    if (!CARPET[zone.motif]){
-      ctx.fillStyle = 'rgba(0,0,0,.10)';
-      for (var gy=topY+64; gy<VIEW_H+60; gy+=64) ctx.fillRect(sx2, gy, cell+1, 1.5);
-    }
-    ctx.fillStyle = EDGE_MAT[zone.motif] || rampMat[2];
-    ctx.fillRect(sx2, topY-8, cell+1, 14);
-    ctx.fillStyle = 'rgba(255,246,220,.5)'; ctx.fillRect(sx2, topY-8, cell+1, 2.6);
-    ctx.fillStyle = 'rgba(0,0,0,.28)'; ctx.fillRect(sx2, topY+6, cell+1, 7);
-    if (quality > 0){
-      var spk = hash01((gx/cell|0) * 13 + stageIdx * 7);
-      if (spk > 0.55){
-        ctx.fillStyle = 'rgba(0,0,0,.16)';
-        ctx.beginPath();
-        ctx.ellipse(sx2 + 8 + spk * 30, topY + 34 + spk * 26, 5, 3.2, 0, 0, Math.PI*2);
-        ctx.fill();
-      }
-    }
-    ctx.restore();
-  }
-  flushRun(Math.ceil(x1/cell)*cell);
-  for (var bc = 0; bc < bladeCols.length; bc++)
-    drawBladeStrip(bladeCols[bc] - camX, Math.round(bladeCols[bc] / cell));
+  /* chão do lugar: piso fundido no cenário + rampas-objeto */
+  drawTerrain(zone, L, x0, x1);
   /* BURACO VAZADO DE VERDADE: abertura no piso mostrando o fundo
      la embaixo - parede interna dos dois lados, fundo visivel com
      um resto de luz, borda quebrada no material do lugar (tabua
@@ -6734,7 +6984,7 @@ function frame(ts){
   }
 }
 var perfFrames = 0, perfTime = 0, perfWorst = 0;
-window.__bernardoPerf = { version:'v36', fps:0, worstMs:0, quality:quality };
+window.__bernardoPerf = { version:'v37', fps:0, worstMs:0, quality:quality };
 function frameBody(ts){
   if (!lastTs) lastTs = ts;
   var rawMs = ts - lastTs;
@@ -8467,7 +8717,7 @@ function renderMap(){
     var doneCount = idxs.filter(function(i){ return !!bestRings[i]; }).length;
     var head = document.createElement('div');
     head.className = 'map-world-head';
-    var thumbKey = headStage.zone.img.replace('.webp', '-thumb.webp').split('?')[0]; head.style.backgroundImage = 'url("' + ((window.__BERNARDO_ASSETS__||{})[thumbKey] || thumbKey) + '")';
+    head.style.backgroundImage = 'url(' + headStage.zone.img.replace('.webp', '-thumb.webp') + ')';
     head.innerHTML = '<span class="map-world-name">' + gr.name + '</span>' +
       '<span class="map-world-prog">' + (doneCount ? '★ ' + doneCount + '/' + idxs.length : '') + '</span>';
     world.appendChild(head);
