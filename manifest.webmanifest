@@ -1,1 +1,49 @@
-{"background_color": "#0b2a6b", "description": "Jogo de plataforma com 13 fases. Jogue direto no celular, sem instalar nada.", "display": "standalone", "icons": [{"purpose": "any", "sizes": "192x192", "src": "icon-192.png", "type": "image/png"}, {"purpose": "any", "sizes": "512x512", "src": "icon-512.png", "type": "image/png"}, {"purpose": "maskable", "sizes": "512x512", "src": "icon-512.png", "type": "image/png"}, {"src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any"}], "lang": "pt-BR", "name": "Bernardo", "orientation": "portrait", "scope": "./", "short_name": "Bernardo", "start_url": "./", "theme_color": "#0b2a6b"}
+{
+  "id": "./index.html",
+  "name": "Bernardo",
+  "short_name": "Bernardo",
+  "description": "Jogo de plataforma estilo clássico: corra, pule e colete as argolas douradas com o Bernardo.",
+  "lang": "pt-BR",
+  "dir": "ltr",
+  "categories": [
+    "games",
+    "entertainment",
+    "kids"
+  ],
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "display_override": [
+    "fullscreen",
+    "standalone"
+  ],
+  "orientation": "portrait",
+  "background_color": "#071a4d",
+  "theme_color": "#0b2a6b",
+  "icons": [
+    {
+      "purpose": "any",
+      "sizes": "192x192",
+      "src": "icon-192.png",
+      "type": "image/png"
+    },
+    {
+      "purpose": "any",
+      "sizes": "512x512",
+      "src": "icon-512.png",
+      "type": "image/png"
+    },
+    {
+      "purpose": "maskable",
+      "sizes": "512x512",
+      "src": "icon-512.png",
+      "type": "image/png"
+    },
+    {
+      "purpose": "any",
+      "sizes": "any",
+      "src": "icon.svg",
+      "type": "image/svg+xml"
+    }
+  ]
+}
