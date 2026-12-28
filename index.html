@@ -78,7 +78,7 @@ if ('serviceWorker' in navigator) {
   /* tela cheia de verdade: o jogo ocupa a janela inteira, sem moldura nem margens */
   #stage{
     container-type:size;
-    position:fixed;inset:0;width:100vw;height:100vh;height:100dvh;
+    position:fixed;inset:0;width:100vw;height:100vh;height:100svh;
     overflow:hidden;background:#0b2a6b;
   }
   #stage:fullscreen{width:100%;height:100%}
@@ -90,7 +90,7 @@ if ('serviceWorker' in navigator) {
   }
   .hud-box{
     background:linear-gradient(180deg,#0b2a6bd9,#04103ad9);border:2px solid #facc1577;border-radius:14px;
-    padding:5px 13px 6px;line-height:1.05;backdrop-filter:blur(4px);
+    padding:5px 13px 6px;line-height:1.05;
     box-shadow:0 4px 14px #0007,inset 0 1px 0 #ffffff33;
   }
   .hud-label{font-size:10px;font-weight:900;letter-spacing:.16em;color:#fde68a}
@@ -106,7 +106,7 @@ if ('serviceWorker' in navigator) {
   #hudRight{margin-left:auto;display:flex;gap:8px;pointer-events:auto}
   .icon-btn{
     width:46px;height:46px;border-radius:14px;border:2px solid #ffffff66;color:#fff;font-size:19px;cursor:pointer;display:grid;place-items:center;
-    background:linear-gradient(180deg,#123a8fd9,#04103ad9);backdrop-filter:blur(4px);
+    background:linear-gradient(180deg,#123a8fd9,#04103ad9);
     box-shadow:0 4px 0 #020b26,0 8px 16px #0007,inset 0 1px 0 #ffffff40;touch-action:none;
   }
   .icon-btn:active{transform:translateY(3px);box-shadow:0 1px 0 #020b26,0 4px 10px #0007;filter:brightness(1.35)}
@@ -285,7 +285,7 @@ if ('serviceWorker' in navigator) {
   .panel{
     background:linear-gradient(180deg,#16409fe8,#071a4df2);border:4px solid #facc15;border-radius:26px;padding:18px 30px;
     box-shadow:0 24px 50px #000c,inset 0 2px 0 #ffffff33;max-width:min(720px,96%);max-height:96%;overflow:auto;touch-action:pan-y;
-    backdrop-filter:blur(5px);
+    
   }
   .panel h2{font-family:Bungee,cursive;margin:2px 0 6px;font-size:clamp(22px,5.6cqw,44px);line-height:1.05;text-shadow:3px 3px 0 #04103a}
   .panel .win-sprite{height:min(170px,27cqh);filter:drop-shadow(0 10px 14px #0009)}
@@ -400,7 +400,7 @@ if ('serviceWorker' in navigator) {
   .pad-shell{
     display:flex;gap:14px;align-items:center;padding:12px 14px;border-radius:999px;
     background:linear-gradient(180deg,#0b2a6b59,#04103a73);
-    border:2px solid #ffffff2e;backdrop-filter:blur(3px);
+    border:2px solid #ffffff2e;
     box-shadow:0 10px 26px #0006,inset 0 1px 0 #ffffff2e;
   }
   .ctl{
@@ -471,7 +471,7 @@ if ('serviceWorker' in navigator) {
   }
   #hint{
     font-weight:800;font-size:13px;color:#e0f2fe;text-align:center;line-height:1.45;pointer-events:none;
-    background:#04103a80;border:2px solid #ffffff2e;border-radius:999px;padding:7px 18px;backdrop-filter:blur(3px);
+    background:#04103a80;border:2px solid #ffffff2e;border-radius:999px;padding:7px 18px;
     margin-bottom:10px;text-shadow:1px 1px 0 #000a;
   }
   #hint b{color:#fde68a}
@@ -783,6 +783,7 @@ if ('serviceWorker' in navigator) {
       <button class="chip-btn" id="installBtn" hidden>📲 Instalar o jogo</button>
     </div>
     <button class="dev-credit" id="devCreditBtn" aria-haspopup="dialog">Desenvolvido por Rafael Gimenes Tejeda</button>
+    <span aria-hidden="true" style="position:absolute;right:10px;bottom:8px;font-size:10px;font-weight:800;color:#ffffff59;pointer-events:none">v32</span>
   </div>
 
   <!-- MODAL DO DESENVOLVEDOR: abre pelo crédito da tela inicial -->
@@ -1215,7 +1216,7 @@ var ENEMY_POOL = [
 
 /* ---------- canvas ---------- */
 var canvas = document.getElementById('game');
-var ctx = canvas.getContext('2d', { alpha:false, desynchronized:true });
+var ctx = canvas.getContext('2d', { alpha:false });
 /* webview antigo sem roundRect não pode apagar o jogo inteiro */
 if (window.CanvasRenderingContext2D && !CanvasRenderingContext2D.prototype.roundRect){
   CanvasRenderingContext2D.prototype.roundRect = function(x, y, w, h){
@@ -1256,7 +1257,8 @@ function fitCanvas(force){
      piscarem. O CSS estica o canvas os poucos pixels e ninguém vê.
      Só mudança de verdade (girar, tela cheia) ou força explícita
      (troca de qualidade) refaz o tamanho. */
-  if (!force && lastFitW && Math.abs(w - lastFitW) < 8 && Math.abs(h - lastFitH) < 28) return;
+  if (!force && lastFitW && Math.abs(w - lastFitW) < 8 &&
+      ((typeof TOUCH_DEVICE !== 'undefined' && TOUCH_DEVICE) || Math.abs(h - lastFitH) < 28)) return;
   lastFitW = w; lastFitH = h;
   var aspect = w / h;
   var groundRatio;
@@ -1290,9 +1292,9 @@ function fitCanvas(force){
 /* embrulhado: passar fitCanvas direto entregaria o evento como
    "force" (truthy) e anularia a trava anti-piscada acima */
 window.addEventListener('resize', function(){ fitCanvas(false); });
-window.addEventListener('orientationchange', function(){ setTimeout(fitCanvas, 60); setTimeout(fitCanvas, 350); });
+window.addEventListener('orientationchange', function(){ setTimeout(function(){ fitCanvas(true); }, 60); setTimeout(function(){ fitCanvas(true); }, 350); });
 function onFullscreenChange(){
-  setTimeout(fitCanvas, 60); setTimeout(fitCanvas, 350);
+  setTimeout(function(){ fitCanvas(true); }, 60); setTimeout(function(){ fitCanvas(true); }, 350);
   /* rede de segurança: se a tela cheia deixar o palco invisível/sem tamanho
      (acontece em alguns webviews), sai dela e o jogo continua na janela */
   setTimeout(function(){
@@ -1587,16 +1589,14 @@ var rings = 0, totalRingsRun = 0, lives = 3, score = 0, stageTime = 0, ringsForL
 var deathCounted = false;   /* a vida cai na hora da morte, uma vez só por morte */
 var stageRingsCollected = 0;   /* argolas coletadas NA fase (conclusão/recorde/compartilhar) */
 var level = null, camX = 0, shake = 0, globalT = 0;
-/* desempenho: qualidade adaptativa (2 alta, 1 média, 0 leve) medida
-   pelo tempo real de quadro. CATRACA DE MÃO ÚNICA: só desce, nunca
-   sobe de volta na mesma sessão. Subir de volta era o defeito: a
-   qualidade caía, o quadro aliviava, ela subia, pesava de novo e
-   caía — cada troca redimensionava o canvas (flash) e ligava/
-   desligava vinheta, sombra de contato, faíscas e ambiente, ou
-   seja, as coisas piscando em ciclo. Agora, no máximo duas trocas
-   por sessão, e só com lentidão sustentada de verdade. */
-var quality = 2, frameMsEMA = 16.7, qualityCooldown = 0;
-var slowT = 0, qualityWarmup = 3;   /* ignora o engasgo da abertura */
+/* desempenho: qualidade FIXA por aparelho (toque = 1 média, com
+   vinheta, sombra de contato, parallax e ambiente ligados e DPR até
+   1,5; tela grande = 2 alta). Sem adaptação durante o jogo: nem a
+   catraca de mão única resolveu a piscada no celular do Rafael, então
+   nada muda de resolução nem liga/desliga efeito no meio da partida.
+   Junto: palco em 100svh (barra do navegador não redimensiona nada),
+   canvas sem desynchronized e reamostragem medium na tela cheia. */
+var quality = (typeof TOUCH_DEVICE !== 'undefined' && TOUCH_DEVICE) ? 1 : 2;
 var fadeT = 0;          /* transição suave entre fases/respawn */
 var camLook = 0;        /* look-ahead da câmera, suavizado à parte */
 function buzz(pat){ if (navigator.vibrate){ try { navigator.vibrate(pat); } catch(e){} } }
@@ -4135,7 +4135,7 @@ function drawSkyLife(zone){
     for (var ti = 0; ti < 14; ti++){
       var tx = ((ti * 149.7 - camX * 0.06) % (VIEW_W + 80) + VIEW_W + 80) % (VIEW_W + 80) - 40;
       var ty = 30 + (ti % 4) * 42 + hash01(ti * 7) * 18;
-      var tw = 0.35 + Math.abs(Math.sin(globalT * 2.6 + ti * 1.8)) * 0.65;
+      var tw = 0.58 + Math.abs(Math.sin(globalT * 1.5 + ti * 1.8)) * 0.34;
       ctx.globalAlpha = tw;
       ctx.fillStyle = m === 'gemeas' ? '#f9a8d4' : (m === 'baile' ? '#fde68a' : '#fef9c3');
       ctx.beginPath(); ctx.arc(tx, ty, 2.6 + (ti % 3), 0, Math.PI*2); ctx.fill();
@@ -4420,8 +4420,8 @@ function drawAmbient(zone){
       ctx.restore();
     } else if (zone.ambient === 'spark'){
       ctx.fillStyle = cols[i % 3];
-      ctx.globalAlpha = 0.55 + Math.abs(Math.sin(globalT*3 + i*2.1)) * 0.45;
-      var tw = 2 + Math.abs(Math.sin(globalT*3 + i*2.1)) * 3;
+      ctx.globalAlpha = 0.68 + Math.abs(Math.sin(globalT*1.6 + i*2.1)) * 0.24;
+      var tw = 2.4 + Math.abs(Math.sin(globalT*1.6 + i*2.1)) * 1.8;
       ctx.beginPath(); ctx.arc(x, y, tw, 0, Math.PI*2); ctx.fill();
       ctx.globalAlpha = 1;
     } else if (zone.ambient === 'star'){
@@ -4438,7 +4438,7 @@ function drawAmbient(zone){
         ctx.stroke();
       }
     } else { /* mote: poeira dourada flutuando na luz de casa */
-      ctx.fillStyle = 'rgba(254,249,195,' + (0.30 + Math.abs(Math.sin(globalT*1.8+i))*0.5) + ')';
+      ctx.fillStyle = 'rgba(254,249,195,' + (0.40 + Math.abs(Math.sin(globalT*1.1+i))*0.26) + ')';
       ctx.beginPath(); ctx.arc(x, y, 1.8 + (i%3)*1.1, 0, Math.PI*2); ctx.fill();
     }
   }
@@ -4770,7 +4770,7 @@ function draw(){
   /* reamostragem de qualidade alta: cenário e sprites firmes no celular,
      sem o borrão do padrão 'low' de alguns webviews */
   ctx.imageSmoothingEnabled = true;
-  ctx.imageSmoothingQuality = 'high';
+  ctx.imageSmoothingQuality = 'medium';
   var st = STAGES[stageIdx], zone = st.zone;
   var L = level;
   /* fundo com parallax, sem distorcer: cenário ancorado embaixo.
@@ -5576,7 +5576,7 @@ function drawEnemy(x, e){
   if (img && img.complete && img.naturalWidth){
     var cellW = img.naturalWidth / cycle.frames;
     var w = targetH * cellW / img.naturalHeight;
-    ctx.drawImage(img, frame * cellW, 0, cellW, img.naturalHeight,
+    ctx.drawImage(img, frame * cellW + 1, 0, cellW - 2, img.naturalHeight,
                   -w/2, -targetH/2, w, targetH);
   } else {
     ctx.fillStyle = '#ef4444'; ctx.beginPath(); ctx.arc(0,0,34,0,Math.PI*2); ctx.fill();
@@ -5930,26 +5930,9 @@ function frameBody(ts){
   var dt = Math.min(0.033, rawMs/1000);
   lastTs = ts;
   globalT += dt;
-  /* qualidade adaptativa anti-piscada: só desce (nunca sobe de volta),
-     só jogando, e só depois de 2,5s seguidos abaixo de ~47fps — um
-     engasgo isolado não troca nada, e sem sobe-e-desce não há ciclo
-     de redimensionar canvas nem efeito ligando/desligando */
-  if (rawMs > 0 && rawMs < 250){
-    frameMsEMA += (rawMs - frameMsEMA) * 0.05;
-    if (qualityWarmup > 0) qualityWarmup -= dt;
-    else if (state === 'playing' && quality > 0){
-      if (qualityCooldown > 0){ qualityCooldown -= dt; slowT = 0; }
-      else if (frameMsEMA > 21){
-        slowT += dt;
-        if (slowT > 2.5){
-          quality--; qualityCooldown = 4; slowT = 0;
-          frameMsEMA = 16.7;      /* próxima descida exige prova nova */
-          fitCanvas(true);        /* resolução alivia junto, uma vez */
-        }
-      }
-      else slowT = 0;
-    }
-  }
+  /* qualidade fixa do começo ao fim da sessão: nenhuma troca de
+     resolução nem de efeito durante o jogo — estabilidade visual
+     total no celular vale mais que gráfico máximo oscilando */
   if (fadeT > 0) fadeT = Math.max(0, fadeT - dt / 0.45);
   /* teto de partículas: rajada nenhuma derruba o quadro */
   var pCap = quality === 2 ? 240 : (quality === 1 ? 160 : 100);
