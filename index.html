@@ -23,6 +23,7 @@
   document.addEventListener('DOMContentLoaded',function(){ scan(document); });
 })();
 </script>
+
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="color-scheme" content="dark">
 <meta name="theme-color" content="#0b2a6b">
@@ -47,6 +48,7 @@
 <meta name="twitter:title" content="Bernardo - Jogo de plataforma">
 <meta name="twitter:description" content="Jogo de plataforma com 13 fases: corra, pule, colete argolas e jogue direto no celular, sem instalar nada.">
 <meta name="twitter:image" content="https://rafaelgtejeda.github.io/Jogo-do-Bernardo-/og-image.jpg">
+
 <link rel="icon" href="icon-192.png?v=38">
 <link rel="apple-touch-icon" href="icon-192.png?v=38">
 <link rel="manifest" href="manifest.webmanifest">
@@ -56,10 +58,10 @@
      mesmo com rede lenta no webview, e a fonte troca quando chegar -->
 <link href="https://fonts.googleapis.com/css2?family=Bungee&family=Nunito:wght@700;800;900&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 <noscript><link href="https://fonts.googleapis.com/css2?family=Bungee&family=Nunito:wght@700;800;900&display=swap" rel="stylesheet"></noscript>
-<link rel="preload" as="image" href="assets/cenario-01-quarto-do-bernardo.webp" fetchpriority="high">
+<link rel="preload" as="image" href="assets/cenario-01-quarto-do-bernardo.webp?v=10" fetchpriority="high">
 <link rel="preload" as="image" href="assets/sprite-comemorando.webp" fetchpriority="high">
-<link rel="preload" as="image" href="assets/manu-voando-1.webp">
-<link rel="preload" as="image" href="assets/elena-voando-1.webp">
+<link rel="preload" as="image" href="assets/manu-voando-1.webp?v=6">
+<link rel="preload" as="image" href="assets/elena-voando-1.webp?v=6">
 <style>
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
   html,body{margin:0;padding:0;height:100%;background:#04103a;color:#fff;font-family:Nunito,system-ui,sans-serif;overscroll-behavior:none}
@@ -553,7 +555,7 @@
 
   .btn.pink{background:linear-gradient(180deg,#f9a8d4,#ec4899 55%,#be185d);color:#fff;box-shadow:0 6px 0 #831843,0 14px 26px #0008}
   .btn.purple{background:linear-gradient(180deg,#d8b4fe,#a855f7 55%,#7e22ce);color:#fff;box-shadow:0 6px 0 #581c87,0 14px 26px #0008}
-  /* ---------- ABERTURA CINEMATOGRÁFICA (v38) ----------
+  /* ---------- ABERTURA CINEMATOGRÁFICA (v39) ----------
      Cena CLARA e viva: o cenário pintado aparece inteiro (nada do véu
      escuro que apagava a praia), o fundo passeia, linhas de velocidade
      e poeira correm para trás e os personagens NUNCA param: Bernardo
@@ -581,19 +583,17 @@
   .cine-stack img{position:absolute;inset:0;height:100%;width:100%;object-fit:contain;
     opacity:0;pointer-events:none;filter:drop-shadow(0 12px 14px rgba(2,11,38,.45))}
   .cine-stack img.on{opacity:1}
+  /* entrada e corrida no lugar são dirigidas pelo JS (cineTick):
+     posição, troca de quadros, balanço e sombra saem TODOS da mesma
+     distância percorrida — animação CSS separada dessincronizava as
+     pernas do deslocamento e ele deslizava em pose fixa */
   .cine-runner{position:absolute;left:50%;bottom:18.5cqh;height:min(310px,35cqh);aspect-ratio:11/10;
     z-index:2;pointer-events:none;will-change:transform;
-    animation:runnerCross 1.55s cubic-bezier(.16,1,.3,1) both}
-  @keyframes runnerCross{0%{transform:translateX(calc(-50% - 95cqw)) }
-    70%{transform:translateX(calc(-50% + 4cqw))}
-    100%{transform:translateX(-42%)}}
-  /* corrida no lugar: sobe e desce no ritmo das passadas, sem parar */
-  .cine-bob{height:100%;animation:cineBob .31s ease-in-out infinite alternate;will-change:transform}
-  @keyframes cineBob{from{transform:translateY(0) rotate(-1.2deg)}to{transform:translateY(-13px) rotate(.6deg)}}
+    transform:translateX(calc(-42% - 105cqw))}
+  .cine-bob{height:100%;will-change:transform}
   .cine-shadow{position:absolute;left:16%;right:10%;bottom:-16px;height:24px;border-radius:50%;
     background:radial-gradient(ellipse at center,rgba(2,11,38,.5),transparent 68%);
-    animation:cineShadow .31s ease-in-out infinite alternate}
-  @keyframes cineShadow{from{transform:scaleX(1);opacity:.95}to{transform:scaleX(.8);opacity:.6}}
+    will-change:transform,opacity}
   /* poeira levantando atrás dos pés */
   .cine-dust{position:absolute;bottom:2px;width:26px;height:26px;border-radius:50%;pointer-events:none;
     background:radial-gradient(circle,rgba(255,255,255,.75),transparent 70%);
@@ -825,7 +825,7 @@
       <button class="chip-btn" id="installBtn" hidden>📲 Instalar o jogo</button>
     </div>
     <button class="dev-credit" id="devCreditBtn" aria-haspopup="dialog">Desenvolvido por Rafael Gimenes Tejeda</button>
-    <span aria-hidden="true" style="position:absolute;right:10px;bottom:8px;font-size:10px;font-weight:800;color:#ffffff59;pointer-events:none">v38</span>
+    <span aria-hidden="true" style="position:absolute;right:10px;bottom:8px;font-size:10px;font-weight:800;color:#ffffff59;pointer-events:none">v39</span>
   </div>
 
   <!-- MODAL DO DESENVOLVEDOR: abre pelo crédito da tela inicial -->
@@ -854,9 +854,9 @@
     <div class="clear-rain" id="clearRain" aria-hidden="true"></div>
     <div class="panel clear-panel">
       <div class="clear-hero">
-        <img class="clear-sister manu" id="clearManu" src="assets/manu-voando-1.webp" alt="">
+        <img class="clear-sister manu" id="clearManu" src="assets/manu-voando-1.webp?v=6" alt="">
         <img class="win-sprite" src="assets/sprite-comemorando.webp" alt="Bernardo comemorando com a argola">
-        <img class="clear-sister elena" id="clearElena" src="assets/elena-voando-1.webp" alt="">
+        <img class="clear-sister elena" id="clearElena" src="assets/elena-voando-1.webp?v=6" alt="">
       </div>
       <div class="clear-stars" id="clearStars" aria-label="Avaliação da fase"><span>★</span><span>★</span><span>★</span></div>
       <h2 id="clearTitle">FASE COMPLETA!</h2>
@@ -982,7 +982,7 @@
       <div class="credits-cap">O herói mais rápido do mundo</div>
       <div class="credits-role">ESTRELA</div>
       <div class="credits-name">BERNARDO</div>
-      <img class="credits-photo" data-src="assets/corrida-4.webp" alt="Bernardo correndo">
+      <img class="credits-photo" data-src="assets/corrida-4.webp?v=36" alt="Bernardo correndo">
       <div class="credits-cap">Correndo atrás das argolas douradas</div>
       <div class="credits-role">COMPANHEIRAS DE AVENTURA</div>
       <div class="credits-name">MANU 💗 E ELENA 💜</div>
@@ -994,7 +994,7 @@
       <div class="credits-cap">Sete esmeraldas, um Super Bernardo</div>
       <div class="credits-role">ARGOLAS</div>
       <div class="credits-name">100% DOURADAS ◯</div>
-      <img class="credits-photo" data-src="assets/cenario-11-festa-de-aniversario.webp" alt="Cenário pintado da Festa de Aniversário" style="object-fit:cover;padding:0">
+      <img class="credits-photo" data-src="assets/cenario-11-festa-de-aniversario.webp?v=10" alt="Cenário pintado da Festa de Aniversário" style="object-fit:cover;padding:0">
       <div class="credits-cap">Do quarto do Bernardo ao Baile da terceira idade: 13 lugares do dia a dia dele</div>
       <div class="credits-role">FEITO COM AMOR</div>
       <div class="credits-name">PARA O BERNARDO ❤️</div>
@@ -1055,43 +1055,43 @@ var VIEW_W = 960, VIEW_H = 540, GROUND_Y = 452;
    pintado próprio em retrato, paleta de chão, música e animações
    vivas do lugar (motif/ambient) em parallax com profundidade. */
 var ZONES = [
-  { name:'QUARTO DO BERNARDO', group:'🏠 EM CASA', desc:'Cama, brinquedos e o foguete', img:'assets/cenario-01-quarto-do-bernardo.webp',
+  { name:'QUARTO DO BERNARDO', group:'🏠 EM CASA', desc:'Cama, brinquedos e o foguete', img:'assets/cenario-01-quarto-do-bernardo.webp?v=10',
     top:'#38bdf8', topDark:'#0369a1', a:'#1d4ed8', b:'#172554', root:261.63, skyTop:'#123a8f', skyBot:'#38bdf8',
     tempo:0.150, wave:'square', far:'#1e3a8a', mid:'#155e75', fore:'#0b2a6b', motif:'quarto', ambient:'mote' },
-  { name:'QUARTO DA MANU E DA ELENA', group:'🏠 EM CASA', desc:'Rosa e lilás, ursinhos e casinha', img:'assets/cenario-02-quarto-manu-elena.webp',
+  { name:'QUARTO DA MANU E DA ELENA', group:'🏠 EM CASA', desc:'Rosa e lilás, ursinhos e casinha', img:'assets/cenario-02-quarto-manu-elena.webp?v=10',
     top:'#f9a8d4', topDark:'#db2777', a:'#fbcfe8', b:'#c084fc', root:293.66, skyTop:'#831843', skyBot:'#f9a8d4',
     tempo:0.165, wave:'triangle', far:'#9d4edd', mid:'#db2777', fore:'#701a45', motif:'gemeas', ambient:'heart' },
-  { name:'SALA E COZINHA', group:'🏠 EM CASA', desc:'Sofá, TV e cheirinho de comida', img:'assets/cenario-03-sala-e-cozinha.webp',
+  { name:'SALA E COZINHA', group:'🏠 EM CASA', desc:'Sofá, TV e cheirinho de comida', img:'assets/cenario-03-sala-e-cozinha.webp?v=10',
     top:'#fbbf24', topDark:'#b45309', a:'#b45309', b:'#78350f', root:246.94, skyTop:'#7c2d12', skyBot:'#fde68a',
     tempo:0.155, wave:'square', far:'#92400e', mid:'#0f766e', fore:'#451a03', motif:'casa', ambient:'mote' },
-  { name:'QUINTAL', group:'🏠 EM CASA', desc:'Árvore, balanço e bola no gramado', img:'assets/cenario-04-quintal.webp',
+  { name:'QUINTAL', group:'🏠 EM CASA', desc:'Árvore, balanço e bola no gramado', img:'assets/cenario-04-quintal.webp?v=10',
     top:'#22c55e', topDark:'#15803d', a:'#a16207', b:'#713f12', root:261.63, skyTop:'#0ea5e9', skyBot:'#bae6fd',
     tempo:0.145, wave:'square', far:'#2563eb', mid:'#15803d', fore:'#14532d', motif:'quintal', ambient:'leaf' },
-  { name:'RUA DO BAIRRO', group:'🌳 PELO BAIRRO', desc:'Casinhas coloridas e a bicicleta', img:'assets/cenario-05-rua-do-bairro.webp',
+  { name:'RUA DO BAIRRO', group:'🌳 PELO BAIRRO', desc:'Casinhas coloridas e a bicicleta', img:'assets/cenario-05-rua-do-bairro.webp?v=10',
     top:'#cbd5e1', topDark:'#64748b', a:'#64748b', b:'#334155', root:277.18, skyTop:'#0284c7', skyBot:'#fef3c7',
     tempo:0.140, wave:'square', far:'#0369a1', mid:'#b45309', fore:'#1e293b', motif:'rua', ambient:'petal' },
-  { name:'PARQUINHO', group:'🌳 PELO BAIRRO', desc:'Escorregador, balanço e gangorra', img:'assets/cenario-06-parquinho.webp',
+  { name:'PARQUINHO', group:'🌳 PELO BAIRRO', desc:'Escorregador, balanço e gangorra', img:'assets/cenario-06-parquinho.webp?v=10',
     top:'#f472b6', topDark:'#be185d', a:'#38bdf8', b:'#f59e0b', root:311.13, skyTop:'#0ea5e9', skyBot:'#e0f2fe',
     tempo:0.135, wave:'square', far:'#0284c7', mid:'#16a34a', fore:'#14532d', motif:'parque', ambient:'spark' },
-  { name:'ESCOLINHA', group:'🌳 PELO BAIRRO', desc:'Mesinhas, mochilas e bandeirinhas', img:'assets/cenario-07-escolinha.webp',
+  { name:'ESCOLINHA', group:'🌳 PELO BAIRRO', desc:'Mesinhas, mochilas e bandeirinhas', img:'assets/cenario-07-escolinha.webp?v=10',
     top:'#fbbf24', topDark:'#d97706', a:'#d97706', b:'#92400e', root:293.66, skyTop:'#92400e', skyBot:'#fef3c7',
     tempo:0.150, wave:'triangle', far:'#b45309', mid:'#15803d', fore:'#451a03', motif:'escola', ambient:'confetti' },
-  { name:'CASA DA VOVÓ', group:'🌳 PELO BAIRRO', desc:'Cadeira de balanço e bolo da vovó', img:'assets/cenario-08-casa-da-vovo.webp',
+  { name:'CASA DA VOVÓ', group:'🌳 PELO BAIRRO', desc:'Cadeira de balanço e bolo da vovó', img:'assets/cenario-08-casa-da-vovo.webp?v=10',
     top:'#fb923c', topDark:'#c2410c', a:'#9a3412', b:'#7c2d12', root:233.08, skyTop:'#7c2d12', skyBot:'#fed7aa',
     tempo:0.170, wave:'triangle', far:'#9a3412', mid:'#65a30d', fore:'#431407', motif:'vovo', ambient:'mote' },
-  { name:'CHÁCARA', group:'🧺 PASSEIOS', desc:'Pôr do sol, cavalo e galinhas', img:'assets/cenario-09-chacara.webp',
+  { name:'CHÁCARA', group:'🧺 PASSEIOS', desc:'Pôr do sol, cavalo e galinhas', img:'assets/cenario-09-chacara.webp?v=10',
     top:'#4ade80', topDark:'#16a34a', a:'#92400e', b:'#451a03', root:246.94, skyTop:'#7c2d12', skyBot:'#fb923c',
     tempo:0.160, wave:'triangle', far:'#9a3412', mid:'#3f6212', fore:'#1a2e05', motif:'chacara', ambient:'leaf', sun:'#fb923c' },
-  { name:'PRAIA', group:'🧺 PASSEIOS', desc:'Areia, mar turquesa e castelinho', img:'assets/cenario-10-praia.webp',
+  { name:'PRAIA', group:'🧺 PASSEIOS', desc:'Areia, mar turquesa e castelinho', img:'assets/cenario-10-praia.webp?v=10',
     top:'#fde68a', topDark:'#f59e0b', a:'#fbbf24', b:'#d97706', root:293.66, skyTop:'#0284c7', skyBot:'#fef3c7',
     tempo:0.145, wave:'square', far:'#0ea5e9', mid:'#059669', fore:'#065f46', motif:'praia', ambient:'spark', sea:true },
-  { name:'FESTA DE ANIVERSÁRIO', group:'🎉 FESTAS', desc:'Bolo, balões e confete no ar', img:'assets/cenario-11-festa-de-aniversario.webp',
+  { name:'FESTA DE ANIVERSÁRIO', group:'🎉 FESTAS', desc:'Bolo, balões e confete no ar', img:'assets/cenario-11-festa-de-aniversario.webp?v=10',
     top:'#f472b6', topDark:'#be185d', a:'#7c3aed', b:'#db2777', root:329.63, skyTop:'#701a45', skyBot:'#f9a8d4',
     tempo:0.135, wave:'square', far:'#86198f', mid:'#db2777', fore:'#500724', motif:'festa', ambient:'confetti' },
-  { name:'NOITE DE BINGO', group:'🎉 FESTAS', desc:'Globo girando e cartela na mão', img:'assets/cenario-12-noite-de-bingo.webp',
+  { name:'NOITE DE BINGO', group:'🎉 FESTAS', desc:'Globo girando e cartela na mão', img:'assets/cenario-12-noite-de-bingo.webp?v=10',
     top:'#facc15', topDark:'#d97706', a:'#7c3aed', b:'#4c1d95', root:293.66, skyTop:'#1e1b4b', skyBot:'#7c3aed',
     tempo:0.150, wave:'triangle', far:'#312e81', mid:'#581c87', fore:'#3b0764', motif:'bingo', ambient:'spark', bingo:true },
-  { name:'NOITE DE BAILE', group:'🎉 FESTAS', desc:'Baile da terceira idade e o chefão!', img:'assets/cenario-13-noite-de-baile.webp',
+  { name:'NOITE DE BAILE', group:'🎉 FESTAS', desc:'Baile da terceira idade e o chefão!', img:'assets/cenario-13-noite-de-baile.webp?v=10',
     top:'#f59e0b', topDark:'#b45309', a:'#92400e', b:'#451a03', root:220.00, skyTop:'#2a0a2e', skyBot:'#7c2d4e',
     tempo:0.165, wave:'sawtooth', far:'#4a1030', mid:'#7f1d3a', fore:'#1c0716', motif:'baile', ambient:'star', baile:true }
 ];
@@ -5850,13 +5850,27 @@ function draw(){
       var mAsp = (mImg.naturalWidth || mImg.width) / (mImg.naturalHeight || mImg.height);
       var mW = Math.max(VIEW_W, VIEW_H * mAsp), mH = mW / mAsp;
       if (mH < VIEW_H){ mH = VIEW_H; mW = mH * mAsp; }
-      /* na abertura o cenário passeia de verdade (ele está correndo);
-         nos menus, vai-e-vem bem devagar */
-      var mSlack = Math.max(0, mW - VIEW_W);
-      var mPan = state === 'introCine'
-        ? (Math.sin(globalT * 0.42 - 1.2) * 0.5 + 0.5) * mSlack
-        : (Math.sin(globalT * 0.07) * 0.5 + 0.5) * mSlack;
-      ctx.drawImage(mImg, -mPan, (VIEW_H - mH) / 2, mW, mH);
+      if (state === 'introCine'){
+        /* abertura: o cenário ROLA sem parar para trás, na mesma
+           distância que move as pernas dele (introScroll, alimentado
+           pelo cineTick) — antes era um vai-e-vem lento que até
+           invertia o sentido: pernas a mil, mundo parado, deslizando
+           em pose fixa. Repetição espelhada, sem emenda. */
+        var mPeriod = mW * 2;
+        var mOff = -(introScroll % mPeriod);
+        for (var mTx = mOff - mPeriod; mTx < VIEW_W; mTx += mPeriod){
+          ctx.drawImage(mImg, mTx, (VIEW_H - mH) / 2, mW, mH);
+          ctx.save();
+          ctx.translate(mTx + mPeriod, 0); ctx.scale(-1, 1);
+          ctx.drawImage(mImg, 0, (VIEW_H - mH) / 2, mW, mH);
+          ctx.restore();
+        }
+      } else {
+        /* menus: vai-e-vem bem devagar */
+        var mSlack = Math.max(0, mW - VIEW_W);
+        var mPan = (Math.sin(globalT * 0.07) * 0.5 + 0.5) * mSlack;
+        ctx.drawImage(mImg, -mPan, (VIEW_H - mH) / 2, mW, mH);
+      }
     } else {
       ctx.fillStyle = zone.skyTop; ctx.fillRect(0, 0, VIEW_W, VIEW_H);
     }
@@ -6912,7 +6926,7 @@ function drawPlayer(){
           ctx.drawImage(scaledSprite(gimg, 256), -gsz/2, -gsz/2, gsz, gsz);
         }
       } else {
-        var rimg = dset ? dset.run[Math.floor((gh.runPhase || 0) / 2) % 4]
+        var rimg = dset ? dset.run[Math.floor(gh.runPhase || 0) % 4]
                         : IMG.run[Math.floor(gh.runPhase || 0) % 8];
         if (rimg && rimg.complete && rimg.naturalWidth){
           ctx.translate(gh.x - camX, gh.y);
@@ -6948,10 +6962,13 @@ function drawPlayer(){
       targetH = dset2 ? 156 : 150;
     }
     else if (P.runPose){
-      /* roupinha tem 4 quadros e a clássica 8: a roupinha troca a
-         cada 2 fases, para o ciclo durar o mesmo nas duas (antes a
-         roupinha corria com as pernas no dobro da velocidade) */
-      img = dset2 ? dset2.run[Math.floor(P.runPhase / 2) % 4]
+      /* mesmo ciclo da clássica: 1 quadro a cada 38px de chão. A
+         clássica tem 8 quadros (contato/recolhida/passagem/impulsão
+         x2) e a roupinha os mesmos 4 tempos — trocar na mesma fase
+         mantém a cadência idêntica. Antes a roupinha trocava a cada
+         2 fases e os 4 quadros eram a mesma pose de contato: ele
+         deslizava em pose fixa, sem alternar as pernas. */
+      img = dset2 ? dset2.run[Math.floor(P.runPhase) % 4]
                   : IMG.run[Math.floor(P.runPhase) % 8];
       targetH = dset2 ? 156 : 150;
     } else { img = dset2 ? dset2.parado : IMG.parado; targetH = dset2 ? 156 : 150; }
@@ -7056,7 +7073,7 @@ function frame(ts){
   }
 }
 var perfFrames = 0, perfTime = 0, perfWorst = 0;
-window.__bernardoPerf = { version:'v38', fps:0, worstMs:0, quality:quality };
+window.__bernardoPerf = { version:'v39', fps:0, worstMs:0, quality:quality };
 function frameBody(ts){
   if (!lastTs) lastTs = ts;
   var rawMs = ts - lastTs;
@@ -7700,7 +7717,7 @@ function dressedSprites(id){
   if (!DRESSED[id]) return null;
   if (dressedCache[id]) return dressedCache[id];
   function L(pose){
-    var v = (pose.indexOf('corrida') === 0 || pose === 'pulando') ? '?v=36' : '';
+    var v = pose.indexOf('corrida') === 0 ? '?v=39' : (pose === 'pulando' ? '?v=36' : '');
     return loadImg('assets/roupa-' + id + '-' + pose + '.webp' + v);
   }
   var set = {
@@ -7715,13 +7732,13 @@ function dressedSprites(id){
 var CLASSIC_POSE = {
   parado:'assets/sprite-parado.webp', pulando:'assets/sprite-pulando.webp',
   comemorando:'assets/sprite-comemorando.webp', agachado:'assets/giro-8.webp',
-  'corrida-1':'assets/corrida-1.webp', 'corrida-2':'assets/corrida-2.webp',
-  'corrida-3':'assets/corrida-3.webp', 'corrida-4':'assets/corrida-4.webp',
+  'corrida-1':'assets/corrida-1.webp?v=36', 'corrida-2':'assets/corrida-2.webp?v=36',
+  'corrida-3':'assets/corrida-3.webp?v=36', 'corrida-4':'assets/corrida-4.webp?v=36',
   'giro-1':'assets/giro-1.webp'
 };
 function outfitPoseSrc(id, pose){
   if (DRESSED[id]){
-    var v = (pose.indexOf('corrida') === 0 || pose === 'pulando') ? '?v=36' : '';
+    var v = pose.indexOf('corrida') === 0 ? '?v=39' : (pose === 'pulando' ? '?v=36' : '');
     return 'assets/roupa-' + id + '-' + pose + '.webp' + v;
   }
   return CLASSIC_POSE[pose] || ('assets/' + pose + '.webp');
@@ -8832,10 +8849,8 @@ function renderMap(){
   });
   /* Bernardo correndo no cartão da fase atual, quadro a quadro */
   stopMapFrames();
-  var mf = 1, mt = 0;
+  var mf = 1;
   mapFrameTimer = setInterval(function(){
-    mt++;
-    if (DRESSED[outfit] && mt % 2) return;
     mf = mf % (DRESSED[outfit] ? 4 : 8) + 1;
     var boy = $('mapBoy');
     if (boy) boy.src = outfitPoseSrc(outfit, 'corrida-' + mf);
@@ -8863,6 +8878,7 @@ function mapGoTo(i){
    de um único <img> a cada quadro — e a 5 fps na roupinha — era o que
    fazia ele deslizar em pose fixa e as letras entrarem travadas. */
 var introTimer = null, introRaf = 0;
+var introScroll = 0;   /* distância rolada do cenário na abertura (px do jogo) */
 function cineStack(el, srcs){
   if (!el) return [];
   el.innerHTML = '';
@@ -8896,6 +8912,7 @@ function startIntro(){
     runSrcs.push(DRESSED[outfit] ? outfitPoseSrc(outfit, 'corrida-' + f)
                                  : 'assets/corrida-' + f + '.webp?v=36');
   var runFrames = cineStack($('cineRunnerStack'), runSrcs);
+  $('cineRunnerStack').style.filter = outfit === 'dourado' ? GOLD_FILTER : '';
   var manuFrames = cineStack($('cineManuStack'),
     [1,2,3,4,5,6].map(function(k){ return 'assets/manu-voando-' + k + '.webp?v=6'; }));
   var elenaFrames = cineStack($('cineElenaStack'),
@@ -8905,15 +8922,54 @@ function startIntro(){
       if ((k === idx) !== frames[k].classList.contains('on'))
         frames[k].classList.toggle('on', k === idx);
   }
-  /* relógio da animação: Bernardo a ~13 fps (passada viva em qualquer
-     roupinha), rabinho das gêmeas a 12 fps, desencontradas */
+  /* CORRIDA DA ABERTURA SINCRONIZADA PELA DISTÂNCIA, igual à fase:
+     uma única distância virtual D move a entrada dele na tela, a
+     troca dos quadros (1 quadro a cada 38px de chão, na proporção
+     do sprite — a mesma conta do gameplay), o balanço do corpo, a
+     sombra e a rolagem do cenário. Antes cada peça tinha seu relógio
+     (entrada em CSS, quadros a 13 fps fixos, cenário em vai-e-vem):
+     as pernas não casavam com o deslocamento e ele deslizava. */
+  var runner = $('cineRunner');
+  var bobEl = runner.querySelector('.cine-bob');
+  var shadowEl = runner.querySelector('.cine-shadow');
+  var stageW = Math.max(320, $('stage').clientWidth || 390);
+  var spriteH = Math.max(140, runner.clientHeight || 280);
+  var stridePx = spriteH * 38 / 156;      /* px de tela por quadro, como na fase */
+  var entryDist = stageW * 1.05;          /* quanto ele atravessa entrando */
+  /* cruzeiro proporcional ao sprite: ~13 quadros/s em qualquer tela,
+     a mesma cadência de uma corrida rápida na fase */
+  var cruise = Math.max(560, spriteH * 3.17);
+  var tau = clamp(entryDist / (1.5 * cruise), 0.28, 1.15);  /* assentamento da entrada */
+  var v0 = entryDist / tau;                /* velocidade inicial da entrada */
+  var reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  introScroll = 0;
   var t0 = performance.now(), lastRun = -1, lastSis = -1;
   cancelAnimationFrame(introRaf);
   (function cineTick(now){
     if (state !== 'introCine') return;
     var el = (now - t0) / 1000;
-    var ri = Math.floor(el * 13) % runFrames.length;
-    if (ri !== lastRun){ lastRun = ri; showFrame(runFrames, ri); }
+    if (reduced){
+      runner.style.transform = 'translateX(-42%)';
+      showFrame(runFrames, 0);
+    } else {
+      var settle = Math.exp(-el / tau);
+      /* distância virtual: entra rápido e mantém o cruzeiro no lugar */
+      var dist = cruise * el + (v0 - cruise) * tau * (1 - settle);
+      var phase = dist / stridePx;
+      var ri = Math.floor(phase) % runFrames.length;
+      if (ri !== lastRun){ lastRun = ri; showFrame(runFrames, ri); }
+      runner.style.transform =
+        'translateX(calc(-42% - ' + (entryDist * settle).toFixed(1) + 'px))';
+      /* balanço e sombra no ritmo da passada: alto nos tempos de voo
+         (quadros 2 e 4), plantado no contato e na passagem */
+      var lift = Math.abs(Math.sin(Math.PI * phase / 2));
+      bobEl.style.transform = 'translateY(' + (-spriteH * 0.038 * lift).toFixed(1) +
+        'px) rotate(' + (1.1 * Math.sin(Math.PI * phase / 2)).toFixed(2) + 'deg)';
+      shadowEl.style.transform = 'scaleX(' + (1 - 0.20 * lift).toFixed(3) + ')';
+      shadowEl.style.opacity = (0.95 - 0.35 * lift).toFixed(3);
+      /* cenário rolando para trás na mesma distância (parallax) */
+      introScroll = dist * (VIEW_W / stageW) * 0.24;
+    }
     var si = Math.floor(el * 12) % 6;
     if (si !== lastSis){
       lastSis = si;
